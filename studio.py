@@ -84,11 +84,13 @@ def header(lab=False, status="Demo"):
     .tile strong{overflow-wrap:anywhere}
     @media(max-width:550px){.st-key-contact,.st-key-shortcuts,.st-key-controls,.st-key-results{padding:14px!important}.st-key-shortcuts button p{font-size:14px}.st-key-shortcuts button{font-size:14px}.mast{background-size:26% auto,cover,cover}}
     @media(max-width:340px){.mast{background-size:0,cover,cover}}
+    @media(pointer:coarse){input,textarea{font-size:17px!important}.stTabs [role=tab]{min-width:0!important;padding:5px!important}.stTabs [role=tab] p{white-space:normal!important}}
+    @media(max-width:550px){.stTabs [role=tab] p{font-size:13px!important}.stTabs [role=tablist]{gap:2px!important}}
     @media(pointer:coarse) and (min-width:800px){.stTabs [role=tab] p,[data-testid=stWidgetLabel] p,button p,.subtle,.notice,.tile span{font-size:19px!important}.stButton button{min-height:58px}}
     </style>""".replace("ART", uri)
     )
     st.html(
-        f'<div class="mast"><div><div class="mode">● &nbsp;{clean(status)} &nbsp; / &nbsp; v1.1</div><b>{title}<span>{suffix}</span></b><br><small>{sub}</small></div></div>'
+        f'<div class="mast"><div><div class="mode">● &nbsp;{clean(status)} &nbsp; / &nbsp; v2.0</div><b>{title}<span>{suffix}</span></b><br><small>{sub}</small></div></div>'
     )
 
 

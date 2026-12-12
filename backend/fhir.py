@@ -1,0 +1,323 @@
+"""R4 exchange subset. Never infer a patient match from names or phone numbers."""
+
+import json
+import math
+import os
+import re
+from datetime import datetime, timedelta
+from uuid import UUID, uuid5
+
+from backend.database import QUEUE, audit, write
+
+LAB = "urn:uuid:37eff93a-f9e2-47ca-b216-7ce7a89ca719"
+VISIT = "urn:uuid:f391149f-5ecb-47e0-998b-3a81eafc8813"
+PDF = "urn:uuid:3ad35044-d311-4e83-8025-37d904f20177"
+ABHA = "https://healthid.abdm.gov.in"
+LIMITS = {
+    "count": ("1", 10, 4500),
+    "diameter": ("um", 2.5, 16),
+    "circularity": ("1", 0, 1),
+    "pallor": ("1", 0, 1),
+    "scale": ("um/{pixel}", 0.01, 1),
+}
+
+
+def namespace(db):
+    return UUID(db.execute("SELECT namespace FROM clinic_meta").fetchone()[0])
+
+
+def link_code(ns, row):
+    return f"{uuid5(ns, 'Patient/' + str(row['patient_id']))}/{uuid5(ns, 'Appointment/' + str(row['id']))}"
+
+
+def parse_report(raw, expected, demo=False):
+    if not isinstance(raw, (str, bytes)) or len(raw) > 65536:
+        raise ValueError("Use a HemoScan JSON file up to 64 KB.")
+    try:
+        r = json.loads(raw)
+        person, visit = expected.split("/")
+        if r["resourceType"] != "DiagnosticReport" or r["status"] != "preliminary":
+            raise ValueError
+        rid = str(UUID(r["id"]))
+        coding = r["code"]["coding"][0]
+        if coding["system"] != LAB or coding["code"] not in ("pbs", "pbs-demo"):
+            raise ValueError
+        synthetic = coding["code"] == "pbs-demo"
+        if synthetic != demo:
+            raise ValueError
+        ext = {x["url"]: x["valueString"] for x in r["extension"]}
+        if (
+            len(ext) != len(r["extension"])
+            or ext[VISIT] != visit
+            or r["subject"]
+            != {
+                "identifier": {
+                    "system": "urn:ietf:rfc:3986",
+                    "value": "urn:uuid:" + person,
+                }
+            }
+        ):
+            raise ValueError
+        pdf = None
+        if PDF in ext:
+            digest, size = ext[PDF].split("/")
+            if (
+                not re.fullmatch("[0-9a-f]{64}", digest)
+                or not 0 < int(size) < 100_000_000
+            ):
+                raise ValueError
+            pdf = {"sha256": digest, "size": int(size)}
+        vals = {}
+        for o in r["contained"]:
+            key = o["id"]
+            unit, low, high = LIMITS[key]
+            q = o["valueQuantity"]
+            val = q["value"]
+            if (
+                key in vals
+                or o["resourceType"] != "Observation"
+                or o["status"] != "preliminary"
+                or o["code"]["coding"][0]["system"] != LAB
+                or o["code"]["coding"][0]["code"] != key
+            ):
+                raise ValueError
+            if (
+                type(val) not in (float, int)
+                or not math.isfinite(val)
+                or not low <= val <= high
+                or q["code"] != unit
+                or q["system"] != "http://unitsofmeasure.org"
+            ):
+                raise ValueError
+            vals[key] = val
+        if (
+            set(vals) != set(LIMITS)
+            or type(vals["count"]) is not int
+            or sorted(x["reference"] for x in r["result"])
+            != sorted("#" + k for k in LIMITS)
+        ):
+            raise ValueError
+        summary = r["conclusion"]
+        if not re.fullmatch(
+            r"(Synthetic demo|Unverified field) · (Microcytic|Normocytic|Macrocytic)( Hypochromic)? · Requires pathologist verification",
+            summary,
+        ) or synthetic != summary.startswith("Synthetic"):
+            raise ValueError
+        diameter = vals["diameter"]
+        size = (
+            "Microcytic"
+            if diameter < 6
+            else "Macrocytic"
+            if diameter > 9
+            else "Normocytic"
+        )
+        expected_flag = size + (" Hypochromic" if vals["pallor"] > 0.5 else "")
+        if summary.split(" · ")[1] != expected_flag:
+            raise ValueError
+        return rid, vals, summary, pdf
+    except (
+        ValueError,
+        TypeError,
+        KeyError,
+        IndexError,
+        AttributeError,
+        OverflowError,
+        RecursionError,
+    ):
+        raise ValueError(
+            "Report rejected. Check visit code, demo mode, units and HemoScan format."
+        ) from None
+
+
+def import_report(db, visit, raw, interpreter="", demo=False):
+    interpreter = interpreter.strip()
+    if len(interpreter) > 100 or not interpreter.isprintable() and interpreter:
+        raise ValueError("Check interpreter name.")
+    with write(db):
+        row = db.execute(QUEUE + " WHERE a.id=?", (visit,)).fetchone()
+        if not row:
+            raise ValueError("Visit not found.")
+        rid, vals, summary, pdf = parse_report(raw, link_code(namespace(db), row), demo)
+        payload = json.dumps(vals, sort_keys=True)
+        old = db.execute(
+            "SELECT id,visit_id,morphometry,summary FROM diagnostic_reports WHERE source_id=?",
+            (rid,),
+        ).fetchone()
+        if old:
+            if tuple(old)[1:] != (visit, payload, summary):
+                raise ValueError("Conflicting report identifier.")
+            return old[0]
+        ident = db.execute(
+            """INSERT INTO diagnostic_reports(patient_id,visit_id,source_id,morphometry,summary,pdf_metadata,interpreter)
+              VALUES(?,?,?,?,?,?,?)""",
+            (
+                row["patient_id"],
+                visit,
+                rid,
+                payload,
+                summary,
+                json.dumps(pdf) if pdf else None,
+                interpreter or None,
+            ),
+        ).lastrowid
+        audit(db, "lab_import", ident)
+        return ident
+
+
+def visit_bundle(db, ident):
+    row = db.execute(QUEUE + " WHERE a.id=?", (ident,)).fetchone()
+    if not row:
+        raise LookupError
+    base = os.getenv("CLINIC_FHIR_BASE_URL", "").rstrip("/")
+    if base and not re.fullmatch(
+        r"https://[a-zA-Z0-9.-]+(?::[0-9]+)?(?:/[A-Za-z0-9_.~-]+)*", base
+    ):
+        raise ValueError("Use an HTTPS clinic base URL without query parameters.")
+    ns = namespace(db)
+    entries = []
+
+    def add(resource):
+        path = resource["resourceType"] + "/" + resource["id"]
+        url = base + "/" + path if base else "urn:uuid:" + str(uuid5(ns, path))
+        entries.append({"fullUrl": url, "resource": resource})
+        return {"reference": url}
+
+    pid = str(row["patient_id"])
+
+    def identifier(system, value, code, display):
+        return {
+            "type": {
+                "coding": [
+                    {
+                        "system": "https://nrces.in/ndhm/fhir/r4/CodeSystem/ndhm-identifier-type-code"
+                        if code == "ABHA"
+                        else "http://terminology.hl7.org/CodeSystem/v2-0203",
+                        "code": code,
+                        "display": display,
+                    }
+                ]
+            },
+            "system": system,
+            "value": value,
+        }
+
+    ids = [identifier("urn:uuid:" + str(ns), pid, "MR", "Medical record number")]
+    if row["abha_number"]:
+        ids.append(
+            identifier(
+                ABHA,
+                row["abha_number"],
+                "ABHA",
+                "Ayushman Bharat Health Account (ABHA) ID",
+            )
+        )
+    patient = add(
+        {
+            "resourceType": "Patient",
+            "id": pid,
+            "identifier": ids,
+            "name": [{"text": row["name"].title()}],
+            "birthDate": row["dob"],
+        }
+    )
+    add(
+        {
+            "resourceType": "RelatedPerson",
+            "id": "caregiver-" + pid,
+            "patient": patient,
+            "telecom": [{"system": "phone", "value": row["phone"]}],
+        }
+    )
+    slot = datetime.fromisoformat(row["slot"])
+    provider = add(
+        {
+            "resourceType": "HealthcareService",
+            "id": str(uuid5(ns, row["doctor"])),
+            "name": row["doctor"],
+        }
+    )
+    add(
+        {
+            "resourceType": "Appointment",
+            "id": str(ident),
+            "status": "booked",
+            "start": row["slot"],
+            "end": (slot + timedelta(minutes=30)).isoformat(),
+            "participant": [
+                {"actor": patient, "status": "accepted"},
+                {"actor": provider, "status": "accepted"},
+            ],
+        }
+    )
+    for r in db.execute(
+        "SELECT * FROM diagnostic_reports WHERE visit_id=? ORDER BY id", (ident,)
+    ):
+        values = json.loads(r["morphometry"])
+        refs = []
+        for key, value in values.items():
+            refs.append(
+                add(
+                    {
+                        "resourceType": "Observation",
+                        "id": f"{r['source_id']}-{key}",
+                        "status": "preliminary",
+                        "subject": patient,
+                        "code": {
+                            "coding": [
+                                {"system": LAB, "code": key, "display": "PBS " + key}
+                            ]
+                        },
+                        "valueQuantity": {
+                            "value": value,
+                            "system": "http://unitsofmeasure.org",
+                            "code": LIMITS[key][0],
+                        },
+                    }
+                )
+            )
+        report = {
+            "resourceType": "DiagnosticReport",
+            "id": r["source_id"],
+            "status": "preliminary",
+            "subject": patient,
+            "category": [
+                {
+                    "coding": [
+                        {
+                            "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+                            "code": "LAB",
+                            "display": "Laboratory",
+                        }
+                    ]
+                }
+            ],
+            "code": {
+                "coding": [
+                    {
+                        "system": LAB,
+                        "code": "pbs-demo"
+                        if r["summary"].startswith("Synthetic")
+                        else "pbs",
+                        "display": "Erythrocyte morphometry",
+                    }
+                ]
+            },
+            "extension": [
+                {"url": VISIT, "valueString": link_code(ns, row).split("/")[1]}
+            ],
+            "result": refs,
+            "conclusion": r["summary"],
+        }
+        if r["interpreter"]:
+            report["resultsInterpreter"] = [
+                add(
+                    {
+                        "resourceType": "Practitioner",
+                        "id": "reader-" + str(r["id"]),
+                        "name": [{"text": r["interpreter"]}],
+                    }
+                )
+            ]
+        add(report)
+    audit(db, "export", ident)
+    return {"resourceType": "Bundle", "type": "collection", "entry": entries}

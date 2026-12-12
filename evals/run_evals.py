@@ -76,11 +76,70 @@ def evaluate():
     return rows, "\n".join(summary)
 
 
+def sample(conn):
+    from backend import fhir
+
+    person, visit = fhir.link_code(
+        fhir.namespace(conn), conn.execute(db.QUEUE + " WHERE a.id=1").fetchone()
+    ).split("/")
+    r = json.loads((HERE / "synthetic.json").read_text())
+    r["subject"]["identifier"]["value"] = "urn:uuid:" + person
+    r["extension"][0]["valueString"] = visit
+    return json.dumps(r)
+
+
+def infrastructure():
+    from contextlib import closing
+
+    from backend import access, fhir
+
+    with TemporaryDirectory() as tmp:
+        path = Path(tmp) / "checks"
+        with closing(db.connect(path)) as conn:
+            slot = (db.now() + timedelta(days=1)).replace(
+                hour=10, minute=0, second=0, microsecond=0
+            )
+            db.book(
+                conn,
+                "Synthetic",
+                "9000000000",
+                slot.date() - timedelta(days=10000),
+                db.DOCTORS[0],
+                slot,
+                "test",
+            )
+            if access.authenticate(conn, "1234", "wrong") or not access.authenticate(
+                conn, "1234", "1234"
+            ):
+                raise RuntimeError("PIN gate failed")
+            try:
+                db.set_abha(conn, 1, "bad")
+            except ValueError:
+                pass
+            else:
+                raise RuntimeError("ABHA validation failed")
+            db.set_abha(conn, 1, "01234567890123")
+            fhir.import_report(conn, 1, sample(conn), demo=True)
+        with closing(db.connect(path)) as conn:
+            entries = db.bundle(conn, 1)["entry"]
+            if entries[-1]["resource"][
+                "resourceType"
+            ] != "DiagnosticReport" or "01234567890123" not in json.dumps(entries[0]):
+                raise RuntimeError("Persistence or report link failed")
+    return (
+        "Passed separately · Staff PIN, ABHA format, report linkage and SQLite reopen"
+    )
+
+
 if __name__ == "__main__":
+    checks = infrastructure()
+    print(checks)
     results, table = evaluate()
     print(table)
     report = (
-        "# ClinicalOS v1.1 · Offline benchmark\n\nSynthetic cases only. No estimate of clinical sensitivity.\n\n"
+        "# ClinicalOS v2.0 · Offline benchmark\n\nSynthetic cases only. No estimate of clinical sensitivity.\n\n"
+        + checks
+        + "\n\n"
         + table
     )
     report += "\n\n| Expected | Case | Actual | Result |\n|---|---|---|---|\n"

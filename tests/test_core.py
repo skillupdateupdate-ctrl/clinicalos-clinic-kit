@@ -140,9 +140,10 @@ def test_endpoint(db, tmp_path, monkeypatch):
     assert client.get(url + "99").status_code == 404
     r = client.get(url + "1")
     assert r.headers["content-type"] == "application/fhir+json"
-    p, a = [entry["resource"] for entry in r.json()["entry"]]
+    entries = r.json()["entry"]
+    p, a = entries[0]["resource"], entries[-1]["resource"]
     assert p["resourceType"] == "Patient" and a["resourceType"] == "Appointment"
-    assert a["participant"][0]["actor"]["reference"] == "Patient/" + p["id"]
+    assert a["participant"][0]["actor"]["reference"] == entries[0]["fullUrl"]
     assert "request" not in r.text
 
 
@@ -154,7 +155,7 @@ def test_eval():
 def test_ui(monkeypatch):
     monkeypatch.delenv("CLINIC_TOKEN", raising=False)
     ui = AppTest.from_file(str(Path("app.py").resolve()), default_timeout=10).run()
-    assert not ui.exception and len(ui.tabs) == 4
+    assert not ui.exception and not ui.tabs
 
     def click(label):
         next(b for b in ui.button if b.label == label).click().run()
@@ -164,10 +165,11 @@ def test_ui(monkeypatch):
     assert any("112" in r.value for r in ui.error)
     click("Book visit")
     ui.text_input[0].input("9000000000")
-    next(w for w in ui.text_input if w.label == "Patient name").input("Demo")
+    next(w for w in ui.text_input if w.label.startswith("Patient name")).input("Demo")
     ui.date_input[0].set_value(date(2000, 1, 1))
-    click("Confirm appointment")
+    click("Confirm appointment · ఖరారు చేయండి")
     assert any("Booked" in r.value for r in ui.success)
+    unlock(ui)
     assert (
         len(ui.get("download_button")) == 4
     )  # Three sample visits and the new booking
@@ -178,7 +180,23 @@ def test_locked(monkeypatch, tmp_path):
     monkeypatch.setenv("CLINIC_DB", str(tmp_path / "staff"))
     ui = AppTest.from_file(str(Path("app.py").resolve())).run()
     assert not ui.exception and not ui.metric
-    assert len(ui.info) == 2
+    assert ui.error and not ui.tabs
+    monkeypatch.setenv("STAFF_PIN", "58492163")
+    ui.query_params["view"] = "intake"
+    ui.run()
+    assert (
+        not ui.tabs
+        and not ui.exception
+        and not any(b.label == "Staff sign-in" for b in ui.button)
+    )
+    ui.query_params["view"] = "staff"
+    ui.run()
+    ui.text_input[0].input("1234")
+    ui.button[0].click().run()
+    assert ui.error and not ui.tabs
+    unlock(ui, "58492163")
+    next(b for b in ui.button if b.label == "Lock desk").click().run()
+    assert not ui.tabs and not ui.exception
 
 
 def test_workflow():
@@ -211,6 +229,7 @@ def test_unfinished_booking(db):
 def test_demo_filters(monkeypatch):
     monkeypatch.delenv("CLINIC_TOKEN", raising=False)
     ui = AppTest.from_file(str(Path("app.py").resolve()), default_timeout=15).run()
+    unlock(ui)
     assert len(ui.get("download_button")) == 3
     next(w for w in ui.selectbox if w.label == "Filter provider").set_value(
         "Dental"
@@ -225,3 +244,132 @@ def test_demo_filters(monkeypatch):
     assert len(actions) == 1
     actions[0].click().run()
     assert not ui.exception and not [w for w in ui.button if w.label == "Mark settled"]
+
+
+def unlock(ui, pin="1234"):
+    ui.query_params["view"] = "staff"
+    ui.run()
+    assert not ui.tabs and not ui.exception
+    ui.text_input[0].input(pin)
+    ui.button[0].click().run()
+    assert not ui.exception and [t.label for t in ui.tabs] == [
+        "Desk",
+        "Claims",
+        "Lab Reports",
+        "Safety",
+    ]
+
+
+def test_storage(tmp_path, monkeypatch):
+    import sqlite3
+
+    path = str(tmp_path / "upgrade")
+    with closing(sqlite3.connect(path)) as c:
+        c.executescript(d.SCHEMA)
+        c.execute("INSERT INTO households VALUES(1,'+919000000000')")
+        c.commit()
+    monkeypatch.setenv("CLINIC_DB", path)
+    with closing(d.configured()) as c:
+        assert d.book(c, *args()) == 1
+        d.set_abha(c, 1, "01234567890123")
+    with closing(d.configured()) as c:
+        assert c.execute(d.QUEUE).fetchone()["abha_number"] == "01234567890123"
+        assert c.execute("select count(*) from households").fetchone()[0] == 1
+    monkeypatch.setenv("CLINIC_ID", "other")
+    with pytest.raises(RuntimeError):
+        d.configured()
+    monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://test.turso.io")
+    with pytest.raises(ValueError):
+        d.configured()
+
+
+def test_libsql(tmp_path, monkeypatch):
+    import libsql
+
+    connect = libsql.connect
+    monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://test.turso.io")
+    monkeypatch.setenv("TURSO_AUTH_TOKEN", "dummy")
+
+    def local(url, auth_token, isolation_level):
+        assert url == "libsql://test.turso.io" and auth_token == "dummy"
+        return connect(str(tmp_path / "db"), isolation_level=isolation_level)
+
+    monkeypatch.setattr(libsql, "connect", local)
+    with closing(d.configured()) as c:
+        d.book(c, *args())
+        d.set_abha(c, 1, "12345678901234")
+    with closing(d.configured()) as c:
+        assert d.book(c, *args()) == 1
+        assert "12345678901234" in json.dumps(d.bundle(c, 1))
+
+
+def test_access(db):
+    from urllib.parse import unquote
+
+    from backend.access import authenticate, intake_url, whatsapp
+
+    for i in range(5):
+        assert not authenticate(db, "1234", "wrong", 100)
+    assert not authenticate(db, "1234", "1234", 101)
+    assert authenticate(db, "1234", "1234", 401)
+    assert (
+        intake_url("https://clinic.example/app?view=staff&token=bad#foo")
+        == "https://clinic.example/app?view=intake"
+    )
+    d.book(db, *args())
+    row = db.execute(d.QUEUE).fetchone()
+    assert whatsapp(row).startswith("https://wa.me/919000000000?text=")
+    assert "మీ" in unquote(whatsapp(row, True))
+    assert "9000000000" not in whatsapp(row, demo=True)
+
+
+def test_abha_and_report(db, monkeypatch):
+    import sqlite3
+
+    from backend import fhir
+    from evals.run_evals import sample
+
+    d.book(db, *args())
+    a = args()
+    a[0], a[3], a[-1] = "Another", d.DOCTORS[1], "second"
+    d.book(db, *a)
+    for value in ("", "0" * 13, "1" * 15, "x" * 14, "౧" * 14):
+        with pytest.raises(ValueError):
+            d.set_abha(db, 1, value)
+    d.set_abha(db, 1, "12345678901234")
+    with pytest.raises(ValueError):
+        d.set_abha(db, 2, "12345678901234")
+    raw = sample(db)
+    for invalid in (
+        "{}",
+        raw.replace('"um"', '"mm"'),
+        raw.replace("preliminary", "final"),
+        "x" * 65537,
+    ):
+        with pytest.raises(ValueError):
+            fhir.import_report(db, 1, invalid, demo=True)
+    with pytest.raises(ValueError):
+        fhir.import_report(db, 2, raw, demo=True)
+    with pytest.raises(ValueError):
+        fhir.import_report(db, 1, raw)
+    assert (
+        fhir.import_report(db, 1, raw, demo=True)
+        == fhir.import_report(db, 1, raw, demo=True)
+        == 1
+    )
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute("UPDATE diagnostic_reports SET patient_id=2")
+    for base in ("", "https://clinic.example/fhir"):
+        monkeypatch.setenv("CLINIC_FHIR_BASE_URL", base)
+        entries = d.bundle(db, 1)["entry"]
+        urls = {e["fullUrl"] for e in entries}
+        assert len(urls) == len(entries) and all(
+            x.startswith(base or "urn:uuid:") for x in urls
+        )
+        r = entries[-1]["resource"]
+        assert r["resourceType"] == "DiagnosticReport" and all(
+            ref["reference"] in urls for ref in r["result"]
+        )
+        assert r["subject"]["reference"] == entries[0]["fullUrl"]
+        assert "https://healthid.abdm.gov.in" in json.dumps(entries[0])
+        assert "DiagnosticReport" not in json.dumps(d.bundle(db, 2))

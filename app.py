@@ -1,13 +1,16 @@
 import json
 import os
-import secrets
 import sqlite3
+import time
 from datetime import date, datetime, timedelta
+from io import BytesIO
 from uuid import uuid4
 
+import qrcode
 import requests
 import streamlit as st
 
+from backend import access, fhir
 from backend import database as data
 from backend.triage_agent import REPLIES, route
 from evals.run_evals import evaluate
@@ -15,10 +18,10 @@ from studio import bars, header, heading, notice, tiles
 
 st.set_page_config(page_title="ClinicalOS · Clinic Kit", page_icon="🩺", layout="wide")
 s = st.session_state
-token = os.getenv("CLINIC_TOKEN", "")
-demo = not token
-if token and len(token) < 32:
-    st.error("Set CLINIC_TOKEN to at least 32 random characters.")
+try:
+    pin, demo = access.settings()
+except ValueError as exc:
+    st.error(str(exc))
     st.stop()
 if demo:
     if "demo_db" not in s:
@@ -49,28 +52,58 @@ if demo:
             )
     db = s.demo_db
 else:
-    db = data.connect(os.getenv("CLINIC_DB", "clinic.sqlite3"))
-staff = demo or s.get("staff", False)
-header(status="Private demo" if demo else "Staff" if staff else "Patient intake")
-if demo:
-    st.caption(
-        "Fictional records only   ·   Refreshing resets this demo   ·   All times in IST"
+    try:
+        db = data.configured()
+    except (ValueError, RuntimeError, sqlite3.Error):
+        st.error(
+            "Storage unavailable. Check clinic ID, database credentials and connection. Contact reception directly. Emergency in India? Call 112."
+        )
+        st.stop()
+
+view = st.query_params.get("view", "")
+staff = view == "staff"
+header(
+    status=(
+        "Demo" if demo else "Turso" if os.getenv("TURSO_DATABASE_URL") else "SQLite"
     )
+    + ("  /  Staff" if staff else "  /  Intake")
+)
+if demo:
+    st.caption("Demo · Fictional data only · Refresh resets this session · IST")
+if staff:
+    if time.time() >= s.get("until", 0) or s.get("tenant") != str(fhir.namespace(db)):
+        heading(
+            "Restricted access",
+            "Staff sign-in",
+            "Desk, claims, lab reports and safety checks",
+        )
+        if demo:
+            st.info("Demo PIN · 1234 · Sample data only")
+        with st.form("login", clear_on_submit=True):
+            attempt = st.text_input("Staff PIN", type="password", max_chars=16)
+            if st.form_submit_button("Unlock", type="primary"):
+                if access.authenticate(db, pin, attempt):
+                    s.until = time.time() + 900
+                    s.ticket = {"active": True}
+                    s.tenant = str(fhir.namespace(db))
+                    st.rerun()
+                st.error("Access denied. After five failed attempts wait five minutes.")
+        if st.button("Patient intake"):
+            st.query_params.clear()
+            st.rerun()
+        st.stop()
+    with st.container(horizontal=True, vertical_alignment="center"):
+        if st.button("Lock desk", icon=":material/lock:"):
+            s.get("ticket", {})["active"] = False
+            s.pop("until", None)
+            s.pop("tenant", None)
+            st.rerun()
+        st.caption("Staff session · Locks after 15 minutes · All times IST")
+    desk, radar, lab, safety = st.tabs(["Desk", "Claims", "Lab Reports", "Safety"])
 else:
-    with st.expander("Staff access"):
-        if staff:
-            if st.button("Lock staff desk"):
-                s.clear()
-                st.rerun()
-        else:
-            with st.form("login", clear_on_submit=True):
-                password = st.text_input("Staff token", type="password")
-                if st.form_submit_button("Unlock"):
-                    if secrets.compare_digest(password.encode(), token.encode()):
-                        s.staff = True
-                        st.rerun()
-                    st.error("Invalid token.")
-intake, desk, radar, safety = st.tabs(["Intake", "Desk", "Claims", "Safety"])
+    s.get("ticket", {})["active"] = False
+    s.pop("until", None)
+    s.pop("tenant", None)
 
 
 def notify(kind, ident):
@@ -106,21 +139,24 @@ def handle(message):
             st.error("Desk unavailable. Contact the clinic directly.")
 
 
-with intake:
+if not staff:
     urgent_box = st.empty()
     heading(
         "Patient & caregiver",
-        "How can we help?",
+        "Book a visit · అపాయింట్మెంట్",
         "Book a visit or leave a question for reception. English and తెలుగు supported.",
     )
-    notice("Emergency? Call 112 now. This form cannot dispatch help.", True)
+    notice(
+        "Emergency? Call 112 now. అత్యవసరమైతే వెంటనే 112కు కాల్ చేయండి. This form cannot dispatch help.",
+        True,
+    )
     if not demo and os.getenv("AI_PROVIDER", "offline") != "offline":
         st.warning("Messages go to a configured AI service. Omit identifying details.")
     left, right = st.columns([1.25, 1], gap="medium")
     with left, st.container(key="contact"):
         st.markdown("#### Contact reception")
         st.text_input(
-            "Caregiver mobile",
+            "Caregiver mobile · ఫోన్ నంబర్",
             placeholder="+91 9XXXX XXXXX",
             key="mobile",
             max_chars=20,
@@ -128,11 +164,13 @@ with intake:
         )
         with st.form("ask", clear_on_submit=True, border=False):
             message = st.text_input(
-                "Your message · English / తెలుగు",
+                "Your message · మీ ప్రశ్న",
                 placeholder="I'd like to book a visit",
                 max_chars=1000,
             )
-            if st.form_submit_button("Send inquiry", type="primary", width="stretch"):
+            if st.form_submit_button(
+                "Send inquiry · పంపండి", type="primary", width="stretch"
+            ):
                 if message.strip():
                     handle(message)
                 else:
@@ -152,7 +190,7 @@ with intake:
             ("te", "తెలుగు", "డాక్టర్ అపాయింట్మెంట్ కావాలి", ":material/translate:"),
             (
                 "fees",
-                "Ask fees",
+                "Fees · ఫీజు",
                 "What are your fees?",
                 ":material/currency_rupee:",
             ),
@@ -181,7 +219,7 @@ with intake:
         if kind == "urgent":
             urgent_box.error(REPLIES[kind])
         elif kind == "callback":
-            st.warning(REPLIES[kind])
+            st.warning(REPLIES[kind] + " · సిబ్బంది తిరిగి కాల్ చేయడానికి ఫోన్ నంబర్ ఇవ్వండి.")
             st.caption(
                 "If you omitted a valid mobile number, add it and send again, or contact the clinic directly."
             )
@@ -190,16 +228,25 @@ with intake:
         if kind == "booking" and "confirmed" not in s:
             with st.container(border=True):
                 st.markdown("#### Schedule a visit")
-                name = st.text_input("Patient name", max_chars=90)
+                name = st.text_input("Patient name · రోగి పేరు", max_chars=90)
                 dob = st.date_input(
-                    "Date of birth",
+                    "Date of birth · పుట్టిన తేదీ",
                     None,
                     min_value=date(1900, 1, 1),
                     max_value=data.now().date(),
                 )
-                doctor = st.selectbox("Provider", data.DOCTORS)
+                doctor = st.selectbox(
+                    "Provider · విభాగం",
+                    data.DOCTORS,
+                    filter_mode=None,
+                    format_func=lambda x: (
+                        x
+                        + " · "
+                        + dict(zip(data.DOCTORS, ["వైద్యం", "దంత వైద్యం", "పరీక్షలు"]))[x]
+                    ),
+                )
                 day = st.date_input(
-                    "Visit date · IST",
+                    "Visit date · తేదీ (IST)",
                     data.now().date() + timedelta(days=1),
                     min_value=data.now().date(),
                     max_value=data.now().date() + timedelta(days=90),
@@ -216,12 +263,13 @@ with intake:
                 )
                 slots = [start + timedelta(minutes=30 * i) for i in range(18)]
                 slot = st.selectbox(
-                    "Available time",
+                    "Available time · సమయం",
                     [v for v in slots if v > data.now() and v.isoformat() not in taken],
+                    filter_mode=None,
                     format_func=lambda v: v.strftime("%I:%M %p"),
                 )
                 if st.button(
-                    "Confirm appointment",
+                    "Confirm appointment · ఖరారు చేయండి",
                     type="primary",
                     width="stretch",
                     disabled=not slot,
@@ -232,7 +280,7 @@ with intake:
                         ident = data.book(
                             db, name, s.mobile, dob, doctor, slot, s.request_id
                         )
-                        s.confirmed = f"Booked · #{ident} · {doctor} · {slot:%d %b %Y, %I:%M %p} IST"
+                        s.confirmed = f"Booked · ఖరారైంది · #{ident} · {doctor} · {slot:%d %b %Y, %I:%M %p} IST"
                         notify("booking", ident)
                         st.rerun()
                     except ValueError as exc:
@@ -245,24 +293,61 @@ with intake:
                 del s[k]
         st.rerun()
 
+    with st.expander("Reception QR · స్కాన్ చేయండి"):
+        try:
+            url = access.intake_url(
+                os.getenv("CLINIC_PUBLIC_URL")
+                or st.context.url
+                or "http://localhost:8501"
+            )
+            png = BytesIO()
+            qrcode.make(url, box_size=14, border=4).save(png, format="PNG")
+            st.image(png.getvalue(), width=210)
+            st.code(url, language=None, wrap_lines=True)
+            st.download_button(
+                "Print QR · Download PNG",
+                png.getvalue(),
+                "clinic-intake.png",
+                "image/png",
+            )
+            st.caption(
+                "Scan on another phone before printing. Localhost works only on this device. Demo sessions are separate."
+            )
+        except ValueError as exc:
+            st.warning(str(exc))
+    if view != "intake" and st.button("Staff sign-in", icon=":material/lock:"):
+        st.query_params["view"] = "staff"
+        st.rerun()
+    st.stop()
 
-def download(ident, local):
+
+def download(ident, local, expires, ticket, tenant):
+    if not ticket["active"] or time.time() >= expires:
+        raise PermissionError("Sign in again")
+
     if local is not None:
-        return json.dumps(data.bundle(local, ident))
+        return json.dumps(data.bundle(local, ident), indent=2)
     from contextlib import closing
 
-    with closing(data.connect(os.getenv("CLINIC_DB", "clinic.sqlite3"))) as conn:
-        return json.dumps(data.bundle(conn, ident))
+    with closing(data.configured()) as conn:
+        if str(fhir.namespace(conn)) != tenant:
+            raise PermissionError("Clinic changed")
+        return json.dumps(data.bundle(conn, ident), indent=2)
 
 
-@st.fragment(run_every="10s" if staff and not demo else None)
+@st.fragment(run_every="10s" if staff else None)
 def queue():
+    if time.time() >= s.get("until", 0):
+        st.rerun()
+
     if demo:
         render_queue(s.demo_db)
     else:
         from contextlib import closing
 
-        with closing(data.connect(os.getenv("CLINIC_DB", "clinic.sqlite3"))) as conn:
+        with closing(data.configured()) as conn:
+            if str(fhir.namespace(conn)) != s.tenant:
+                st.rerun()
             render_queue(conn)
 
 
@@ -280,7 +365,9 @@ def render_queue(db):
         "Queue date",
         data.now().date() + timedelta(days=1) if demo else data.now().date(),
     )
-    provider = c2.selectbox("Filter provider", ["All providers", *data.DOCTORS])
+    provider = c2.selectbox(
+        "Filter provider", ["All providers", *data.DOCTORS], filter_mode=None
+    )
     query = (
         c3.text_input("Search visits", placeholder="Name or mobile").strip().casefold()
     )
@@ -309,7 +396,15 @@ def render_queue(db):
             elif r["kind"] == "booking":
                 st.info("Booking started · Follow up if unfinished")
             else:
-                st.warning("Callback due by " + r["due"])
+                late = (
+                    data.now().replace(tzinfo=None) - datetime.fromisoformat(r["due"])
+                ).total_seconds()
+                if late > 0:
+                    st.error(
+                        f"Callback overdue · {int(late // 60)} min · Due {r['due']}"
+                    )
+                else:
+                    st.warning("Callback due by " + r["due"])
             st.text(r["message"])
             st.text(f"{r['phone'] or 'No valid number'} · {r['local']}")
             if st.button("Mark handled", key=f"in{r['id']}"):
@@ -320,16 +415,58 @@ def render_queue(db):
         notice(
             "No matching appointments. Check the date and filters or book a visit in Intake."
         )
+    if matches:
+        lang = st.radio("WhatsApp confirmation", ["English", "తెలుగు"], horizontal=True)
+        st.caption(
+            "Verify the number and consent before sending. Demo leaves recipient blank."
+            if demo
+            else "Verify consent and recipient. WhatsApp opens a draft only."
+        )
+    linked = dict(
+        db.execute(
+            "SELECT visit_id,COUNT(*) FROM diagnostic_reports d JOIN appointments a ON a.id=d.visit_id WHERE a.slot LIKE ? GROUP BY visit_id",
+            (selected.isoformat() + "%",),
+        ).fetchall()
+    )
     for r in matches:
         with st.container(border=True):
-            info, export = st.columns([3, 1])
+            info, export = st.columns([2, 1])
             info.markdown(
                 f"**{r['slot'][11:16]}** &nbsp; · &nbsp; {r['doctor']} &nbsp; · &nbsp; #{r['id']}"
             )
             info.text(f"{r['name'].title()} · {r['phone']} · DOB {r['dob']}")
+            if r["id"] in linked:
+                info.info(
+                    f"{linked[r['id']]} preliminary lab report(s) · Check Lab Reports"
+                )
+            export.link_button(
+                "WhatsApp",
+                access.whatsapp(r, lang == "తెలుగు", demo),
+                icon=":material/chat:",
+                width="stretch",
+            )
+            if r["abha_number"]:
+                info.caption("ABHA linked · •••• " + r["abha_number"][-4:])
+            else:
+                with (
+                    info.expander("Link optional ABHA"),
+                    st.form("abha" + str(r["id"]), clear_on_submit=True),
+                ):
+                    abha = st.text_input("14 digits", max_chars=14)
+                    consent = st.checkbox("Identity and consent checked")
+                    if st.form_submit_button("Link ABHA"):
+                        try:
+                            if not consent:
+                                raise ValueError("Verify identity and consent first.")
+                            data.set_abha(db, r["patient_id"], abha)
+                            st.rerun()
+                        except ValueError as exc:
+                            st.error(str(exc))
             export.download_button(
                 "↓ FHIR R4",
-                lambda i=r["id"], local=db if demo else None: download(i, local),
+                lambda i=r["id"], local=db if demo else None, expires=s.until, ticket=s.ticket, tenant=s.tenant: (
+                    download(i, local, expires, ticket, tenant)
+                ),
                 file_name=f"visit-{r['id']}.json",
                 mime="application/fhir+json",
                 key=f"dl{r['id']}",
@@ -413,6 +550,87 @@ with radar:
                     st.rerun()
     else:
         st.info("Unlock staff access to view claims.")
+with lab:
+    heading(
+        "Laboratory · HemoScanQuantum",
+        "Report inbox",
+        "Preliminary measurements only. Verify identity and source before linking.",
+    )
+    reports = db.execute(
+        """SELECT r.*,p.name FROM diagnostic_reports r JOIN patients p ON p.id=r.patient_id ORDER BY r.id DESC LIMIT 100"""
+    ).fetchall()
+    visits = db.execute(data.QUEUE + " ORDER BY a.slot DESC").fetchall()
+    if not visits:
+        notice("Book a visit before importing a lab report.")
+    else:
+        options = {
+            v[
+                "id"
+            ]: f"#{v['id']} · {v['name'].title()} · {v['dob']} · {v['slot'][:16]} · {v['doctor']}"
+            for v in visits
+        }
+        visit = st.selectbox(
+            "1   Select visit · Verify name, birth date and time",
+            list(options),
+            format_func=options.get,
+        )
+        row = next(v for v in visits if v["id"] == visit)
+        st.text(options[visit])
+        st.caption(
+            "2   Copy this code into HemoScan → ClinicalOS handoff. Treat it as confidential."
+        )
+        st.code(fhir.link_code(fhir.namespace(db), row), language=None, wrap_lines=True)
+        with st.form(f"lab-{visit}", clear_on_submit=True):
+            upload = st.file_uploader(
+                "3   HemoScan DiagnosticReport · JSON up to 64 KB",
+                type="json",
+                max_upload_size=1,
+            )
+            pasted = st.text_area("Or paste report JSON", max_chars=65536)
+            reader = st.text_input(
+                "Actual interpreting practitioner, if reviewed", max_chars=100
+            )
+            verified = st.checkbox("I checked the source, patient and visit")
+            if st.form_submit_button("Link report", type="primary"):
+                try:
+                    if (
+                        not verified
+                        or (upload and pasted)
+                        or (upload and upload.size > 65536)
+                    ):
+                        raise ValueError(
+                            "Verify the visit and submit one report up to 64 KB."
+                        )
+                    ident = fhir.import_report(
+                        db, visit, upload.getvalue() if upload else pasted, reader, demo
+                    )
+                    s.receipt = f"Report #{ident} linked to visit #{visit}"
+                    st.rerun()
+                except ValueError as exc:
+                    st.error(str(exc))
+    if "receipt" in s:
+        st.success(s.pop("receipt"))
+    st.markdown("#### Recent reports · Latest 100")
+    if not reports:
+        notice(
+            "No linked reports yet. Use a synthetic field for the demo."
+            if demo
+            else "No linked reports yet."
+        )
+    for r in reports:
+        with st.container(border=True):
+            st.text(
+                f"Visit #{r['visit_id']} · {r['name'].title()} · {r['created']} UTC"
+            )
+            st.text(r["summary"])
+            m = json.loads(r["morphometry"])
+            tiles(
+                ("Candidates", m["count"]),
+                ("Diameter", f"{m['diameter']:.2f} µm"),
+                ("Circularity", f"{m['circularity']:.3f}"),
+                ("Pallor", f"{m['pallor']:.1%}"),
+            )
+            st.caption(f"Scale {m['scale']} µm/px · Preliminary · Export from Desk")
 with safety:
     heading(
         "Quality checks",

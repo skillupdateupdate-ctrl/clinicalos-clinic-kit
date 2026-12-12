@@ -5,7 +5,7 @@ from contextlib import closing
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 
-from backend.database import bundle, connect
+from backend.database import bundle, configured
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -17,7 +17,7 @@ def export(ident: int, authorization: str = Header("")):
         authorization.encode(), ("Bearer " + token).encode()
     ):
         raise HTTPException(401)
-    with closing(connect(os.getenv("CLINIC_DB", "clinic.sqlite3"))) as db:
+    with closing(configured()) as db:
         try:
             return JSONResponse(
                 bundle(db, ident),

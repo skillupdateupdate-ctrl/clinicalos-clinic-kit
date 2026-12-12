@@ -1,0 +1,158 @@
+{
+  "resourceType": "DiagnosticReport",
+  "id": "5721fafd-84fa-55f0-a2cd-a9305c9a47ce",
+  "status": "preliminary",
+  "identifier": [
+    {
+      "system": "urn:uuid:37eff93a-f9e2-47ca-b216-7ce7a89ca719",
+      "value": "5721fafd-84fa-55f0-a2cd-a9305c9a47ce"
+    }
+  ],
+  "extension": [
+    {
+      "url": "urn:uuid:f391149f-5ecb-47e0-998b-3a81eafc8813",
+      "valueString": "97761d93-3bf8-5919-aafb-31956113afd4"
+    }
+  ],
+  "subject": {
+    "identifier": {
+      "system": "urn:ietf:rfc:3986",
+      "value": "urn:uuid:aaa84424-70fb-57bf-9e10-636091447e5a"
+    }
+  },
+  "category": [
+    {
+      "coding": [
+        {
+          "system": "http://terminology.hl7.org/CodeSystem/v2-0074",
+          "code": "LAB",
+          "display": "Laboratory"
+        }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      {
+        "system": "urn:uuid:37eff93a-f9e2-47ca-b216-7ce7a89ca719",
+        "code": "pbs-demo",
+        "display": "Erythrocyte morphometry"
+      }
+    ]
+  },
+  "contained": [
+    {
+      "resourceType": "Observation",
+      "id": "count",
+      "status": "preliminary",
+      "code": {
+        "coding": [
+          {
+            "system": "urn:uuid:37eff93a-f9e2-47ca-b216-7ce7a89ca719",
+            "code": "count",
+            "display": "PBS count"
+          }
+        ]
+      },
+      "valueQuantity": {
+        "value": 51,
+        "system": "http://unitsofmeasure.org",
+        "code": "1"
+      }
+    },
+    {
+      "resourceType": "Observation",
+      "id": "diameter",
+      "status": "preliminary",
+      "code": {
+        "coding": [
+          {
+            "system": "urn:uuid:37eff93a-f9e2-47ca-b216-7ce7a89ca719",
+            "code": "diameter",
+            "display": "PBS diameter"
+          }
+        ]
+      },
+      "valueQuantity": {
+        "value": 10.121379,
+        "system": "http://unitsofmeasure.org",
+        "code": "um"
+      }
+    },
+    {
+      "resourceType": "Observation",
+      "id": "circularity",
+      "status": "preliminary",
+      "code": {
+        "coding": [
+          {
+            "system": "urn:uuid:37eff93a-f9e2-47ca-b216-7ce7a89ca719",
+            "code": "circularity",
+            "display": "PBS circularity"
+          }
+        ]
+      },
+      "valueQuantity": {
+        "value": 0.850218,
+        "system": "http://unitsofmeasure.org",
+        "code": "1"
+      }
+    },
+    {
+      "resourceType": "Observation",
+      "id": "pallor",
+      "status": "preliminary",
+      "code": {
+        "coding": [
+          {
+            "system": "urn:uuid:37eff93a-f9e2-47ca-b216-7ce7a89ca719",
+            "code": "pallor",
+            "display": "PBS pallor"
+          }
+        ]
+      },
+      "valueQuantity": {
+        "value": 0.339045,
+        "system": "http://unitsofmeasure.org",
+        "code": "1"
+      }
+    },
+    {
+      "resourceType": "Observation",
+      "id": "scale",
+      "status": "preliminary",
+      "code": {
+        "coding": [
+          {
+            "system": "urn:uuid:37eff93a-f9e2-47ca-b216-7ce7a89ca719",
+            "code": "scale",
+            "display": "PBS scale"
+          }
+        ]
+      },
+      "valueQuantity": {
+        "value": 0.14,
+        "system": "http://unitsofmeasure.org",
+        "code": "um/{pixel}"
+      }
+    }
+  ],
+  "result": [
+    {
+      "reference": "#count"
+    },
+    {
+      "reference": "#diameter"
+    },
+    {
+      "reference": "#circularity"
+    },
+    {
+      "reference": "#pallor"
+    },
+    {
+      "reference": "#scale"
+    }
+  ],
+  "conclusion": "Synthetic demo \u00b7 Macrocytic \u00b7 Requires pathologist verification"
+}

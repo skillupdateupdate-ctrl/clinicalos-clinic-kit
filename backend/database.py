@@ -1,9 +1,11 @@
 """SQLite unit of work. Store canonical local slot times and UTC event timestamps."""
 
+import os
 import re
 import sqlite3
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -36,15 +38,169 @@ CREATE INDEX IF NOT EXISTS by_time ON audit_logs(created);
 """
 
 
-def connect(path):
+V2 = """
+CREATE UNIQUE INDEX IF NOT EXISTS patient_visit ON appointments(patient_id,id);
+CREATE UNIQUE INDEX IF NOT EXISTS abha_unique ON patients(abha_number) WHERE abha_number IS NOT NULL;
+CREATE TABLE IF NOT EXISTS diagnostic_reports (
+ id INTEGER PRIMARY KEY, patient_id INTEGER NOT NULL REFERENCES patients(id),
+ visit_id INTEGER NOT NULL REFERENCES appointments(id), source_id TEXT NOT NULL UNIQUE,
+ morphometry TEXT NOT NULL CHECK(json_valid(morphometry)), summary TEXT NOT NULL,
+ pdf_metadata TEXT CHECK(pdf_metadata IS NULL OR json_valid(pdf_metadata)),
+ interpreter TEXT, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(patient_id, visit_id) REFERENCES appointments(patient_id,id));
+CREATE INDEX IF NOT EXISTS report_visit ON diagnostic_reports(visit_id,created);
+CREATE TABLE IF NOT EXISTS clinic_meta (
+ singleton INTEGER PRIMARY KEY CHECK(singleton=1), clinic TEXT NOT NULL, namespace TEXT NOT NULL,
+ failures INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0);
+"""
+
+
+class NamedRow(tuple):
+    def __new__(cls, values, names):
+        row = super().__new__(cls, values)
+        row.names = names
+        return row
+
+    def __getitem__(self, key):
+        return super().__getitem__(
+            self.names.index(key) if isinstance(key, str) else key
+        )
+
+
+class Cursor:
+    def __init__(self, cur):
+        self.cur = cur
+        self.names = [col[0] for col in cur.description or []]
+        self.rowcount = cur.rowcount
+        self.lastrowid = cur.lastrowid
+
+    def fetchone(self):
+        row = self.cur.fetchone()
+        return NamedRow(row, self.names) if row is not None else None
+
+    def fetchall(self):
+        return [NamedRow(row, self.names) for row in self.cur.fetchall() or []]
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
+class Remote:
+    """Adapt libsql tuple rows without assuming sqlite3.Row support."""
+
+    def __init__(self, raw):
+        self.raw = raw
+
+    def execute(self, sql, params=()):
+        try:
+            return Cursor(self.raw.execute(sql, params))
+        except Exception as exc:
+            if "constraint failed" in str(exc).lower():
+                raise sqlite3.IntegrityError("Database constraint failed") from None
+            raise sqlite3.OperationalError("Clinic database operation failed") from None
+
+    def commit(self):
+        self.execute("COMMIT")
+
+    def rollback(self):
+        self.execute("ROLLBACK")
+
+    def close(self):
+        self.raw.close()
+
+
+def migrate(db, clinic):
+    db.execute("PRAGMA foreign_keys=ON")
+    if db.execute("PRAGMA foreign_keys").fetchone()[0] != 1:
+        raise RuntimeError("Foreign key enforcement unavailable")
+    # Fast path avoids DDL and write locks during normal desk refreshes.
+    if db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='clinic_meta'"
+    ).fetchone():
+        item = db.execute("SELECT clinic FROM clinic_meta WHERE singleton=1").fetchone()
+        if not item or item[0] != clinic:
+            raise RuntimeError("Clinic does not match database")
+        return db
+    with write(db):
+        for stmt in SCHEMA.split(";"):
+            if stmt.strip():
+                db.execute(stmt)
+        if "abha_number" not in [
+            r[1] for r in db.execute("PRAGMA table_info(patients)")
+        ]:
+            db.execute("""ALTER TABLE patients ADD COLUMN abha_number TEXT
+                CHECK(abha_number IS NULL OR (length(abha_number)=14 AND abha_number NOT GLOB '*[^0-9]*'))""")
+        for stmt in V2.split(";"):
+            if stmt.strip():
+                db.execute(stmt)
+        db.execute(
+            "INSERT OR IGNORE INTO clinic_meta(singleton,clinic,namespace) VALUES(1,?,?)",
+            (clinic, str(uuid4())),
+        )
+        if db.execute("SELECT clinic FROM clinic_meta").fetchone()[0] != clinic:
+            raise RuntimeError("Clinic does not match database")
+    return db
+
+
+def connect(path, clinic="default"):
     db = sqlite3.connect(
         path, timeout=10, isolation_level=None, check_same_thread=path != ":memory:"
     )
     db.row_factory = sqlite3.Row
-    db.execute("PRAGMA foreign_keys=ON")
-    db.execute("PRAGMA journal_mode=WAL")
-    db.executescript(SCHEMA)
-    return db
+    try:
+        db.execute("PRAGMA journal_mode=WAL")
+        return migrate(db, clinic)
+    except Exception:
+        db.close()
+        raise
+
+
+def configured():
+    clinic = os.getenv("CLINIC_ID", "default")
+    if not re.fullmatch("[a-z0-9_-]{1,48}", clinic):
+        raise ValueError("Invalid CLINIC_ID")
+    url = os.getenv("TURSO_DATABASE_URL", "")
+    token = os.getenv("TURSO_AUTH_TOKEN", "")
+    if url or token:
+        if not token or not re.fullmatch(
+            r"(?:libsql|https)://[a-zA-Z0-9.-]+\.turso\.io/?", url
+        ):
+            raise ValueError("Provide a Turso libSQL URL and token together")
+        import libsql
+
+        try:
+            db = Remote(
+                libsql.connect(url.rstrip("/"), auth_token=token, isolation_level=None)
+            )
+            try:
+                return migrate(db, clinic)
+            except Exception:
+                db.close()
+                raise
+        except Exception:
+            raise RuntimeError(
+                "Turso unavailable or clinic mismatch. No local fallback."
+            ) from None
+    default = "clinic.sqlite3" if clinic == "default" else f"clinic-{clinic}.sqlite3"
+    return connect(os.getenv("CLINIC_DB", default), clinic)
+
+
+def set_abha(db, pid, value):
+    if not re.fullmatch("[0-9]{14}", value):
+        raise ValueError("ABHA must contain exactly 14 digits.")
+    with write(db):
+        try:
+            changed = db.execute(
+                "UPDATE patients SET abha_number=? WHERE id=? AND abha_number IS NULL",
+                (value, pid),
+            )
+        except sqlite3.IntegrityError:
+            raise ValueError(
+                "ABHA already assigned. Review patient identity."
+            ) from None
+        if changed.rowcount != 1:
+            raise ValueError("Patient missing or already linked.")
+        audit(db, "abha_linked", pid)
 
 
 @contextmanager
@@ -183,48 +339,11 @@ def pending(db):
     ).fetchall()
 
 
-QUEUE = """SELECT a.id,a.patient_id,a.slot,a.doctor,p.name,p.dob,h.phone FROM appointments a
+QUEUE = """SELECT a.id,a.patient_id,a.slot,a.doctor,p.name,p.dob,h.phone,p.abha_number FROM appointments a
  JOIN patients p ON p.id=a.patient_id JOIN households h ON h.id=p.household_id"""
 
 
 def bundle(db, ident):
-    r = db.execute(QUEUE + " WHERE a.id=?", (ident,)).fetchone()
-    if not r:
-        raise LookupError
-    pid = str(r["patient_id"])
-    patient = {
-        "resourceType": "Patient",
-        "id": pid,
-        "name": [{"text": r["name"].title()}],
-        "birthDate": r["dob"],
-        "contact": [
-            {
-                "relationship": [{"text": "Primary caregiver"}],
-                "telecom": [{"system": "phone", "value": r["phone"]}],
-            }
-        ],
-    }
-    end = datetime.fromisoformat(r["slot"]) + timedelta(minutes=30)
-    appointment = {
-        "resourceType": "Appointment",
-        "id": str(ident),
-        "status": "booked",
-        "start": r["slot"],
-        "end": end.isoformat(),
-        "participant": [
-            {"actor": {"reference": "Patient/" + pid}, "status": "accepted"},
-            {"actor": {"display": r["doctor"]}, "status": "accepted"},
-        ],
-    }
-    audit(db, "export", ident)
-    return {
-        "resourceType": "Bundle",
-        "type": "collection",
-        "entry": [
-            {
-                "fullUrl": f"https://clinic.invalid/fhir/{x['resourceType']}/{x['id']}",
-                "resource": x,
-            }
-            for x in (patient, appointment)
-        ],
-    }
+    from backend.fhir import visit_bundle
+
+    return visit_bundle(db, ident)

@@ -1,11 +1,11 @@
-# ClinicalOS Clinic Kit v1.1
+# ClinicalOS Clinic Kit v2.0
 
 Use Python 3.12. Run from the repository root.
 
-- Keep Streamlit presentation in app.py, persistence and FHIR assembly in backend/database.py, HTTP in backend/api.py and routing in backend/triage_agent.py.
+- Keep Streamlit presentation in app.py, persistence in backend/database.py, R4 mapping in backend/fhir.py, staff controls in backend/access.py, HTTP in backend/api.py and routing in backend/triage_agent.py.
 - Apply emergency rules before network calls. Only fixed response templates may reach users. Unknown questions require staff. Add regression cases for missed phrases.
 - Canonicalize IST slots and caregiver mobiles. Keep both unique slot and unique request guarantees. Parameterize SQL. Commit booking, inquiry resolution and audit in one transaction.
-- Use isolated synthetic data in tests. Never commit records, tokens, logs or downloaded exports. Never send patient text to the automation.
+- Use one database per clinic. Never fall back from failed remote storage. Use isolated synthetic data in tests. Never commit records, tokens, logs or downloaded exports. Never send patient text to the automation.
 - Review the individual emergency cases even when the aggregate score is high. Keep the fixed benchmark separate from regression tests.
 
 ```sh
