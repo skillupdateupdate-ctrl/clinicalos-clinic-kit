@@ -10,8 +10,8 @@ from uuid import uuid4
 import requests
 import streamlit as st
 
-from backend import database as data
-import database as data
+import database as data 
+
 from evals.run_evals import evaluate
 
 st.set_page_config(
