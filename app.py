@@ -12,7 +12,7 @@ import streamlit as st
 
 import database as data 
 
-from run evals import evaluate
+from run_evals import evaluate
 
 st.set_page_config(
     page_title="ClinicalOS • Clinic Kit", page_icon="🩺", layout="centered"
