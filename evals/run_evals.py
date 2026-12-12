@@ -80,7 +80,7 @@ if __name__ == "__main__":
     results, table = evaluate()
     print(table)
     report = (
-        "# ClinicalOS v1.0 · Offline benchmark\n\nSynthetic cases only. No estimate of clinical sensitivity.\n\n"
+        "# ClinicalOS v1.1 · Offline benchmark\n\nSynthetic cases only. No estimate of clinical sensitivity.\n\n"
         + table
     )
     report += "\n\n| Expected | Case | Actual | Result |\n|---|---|---|---|\n"

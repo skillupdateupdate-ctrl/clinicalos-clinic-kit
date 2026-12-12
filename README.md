@@ -1,4 +1,4 @@
-# ClinicalOS Clinic Kit v1.0
+# ClinicalOS Clinic Kit v1.1
 
 A single-clinic scheduling, inquiry and claims prototype for India. Local demo and offline routing require no API key or paid service. Use synthetic data during evaluation. This is an administrative tool with red-flag prompts, not a diagnostic service or monitored emergency line.
 
@@ -19,15 +19,15 @@ python -m streamlit run app.py --server.address 127.0.0.1
 Open [localhost:8501](http://localhost:8501). Installation requires internet. After installation the default app runs locally without external AI, messaging or Google services.
 
 1. **Intake** — Enter a fictional mobile such as 9000000000. Tap Book visit or తెలుగు. Supply a fictional name and date of birth. Choose a time and confirm once.
-2. **Desk** — The demo opens on tomorrow's queue. Download the booked visit as FHIR R4 JSON. Try Emergency or అత్యవసరం and inspect the open alert. Ask fees creates a callback. A booking inquiry with a mobile stays open until confirmed or handled.
-3. **Claims** — The demo includes three fictional claims. Only the 58-day claim is overdue. Add a reference, scheme, whole rupees and filing date. Mark settled removes a claim from the pending list.
+2. **Desk** — The demo opens on tomorrow's queue with three fictional appointments. Filter by provider or search by name or mobile. Download the booked visit as FHIR R4 JSON. Try Emergency or అత్యవసరం and inspect the open alert. Ask fees creates a callback. A booking inquiry with a mobile stays open until confirmed or handled.
+3. **Claims** — The demo includes three fictional claims. Only the 58-day claim is overdue. The summary covers all pending balances. Payer and age filters narrow the list below. Add a reference, scheme, whole rupees and filing date. Mark settled removes a claim from the pending list.
 4. **Safety** — Run the isolated offline checks and expand the case list. Each browser session starts with its own in-memory database. Reloading can discard it.
 
 ## Streamlit Community Cloud demo
 
 [Open the prefilled deploy form](https://share.streamlit.io/deploy?repository=skillupdateupdate-ctrl%2Fclinicalos-clinic-kit&branch=main&mainModule=app.py)
 
-The shortcut requires the source files to be on the named GitHub branch first. This package does not publish them. Upload extracted project files at repository root, including .streamlit/config.toml. Never upload credentials, databases or patient exports. For a different repo or if the shortcut does not prefill, open [Community Cloud](https://share.streamlit.io/), sign in with GitHub and choose **Create app → Deploy a public app from GitHub**. Select the repo, main branch and app.py. Choose Python 3.12 in Advanced settings. Leave secrets empty for demo mode and click **Deploy**. [Official guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy).
+The shortcut requires the source files to be on the named GitHub branch first. Keep the backend, evals, tests, automations and .streamlit folders intact. Include studio.py alongside app.py. Never upload credentials, databases or patient exports. For a different repo or if the shortcut does not prefill, open [Community Cloud](https://share.streamlit.io/), sign in with GitHub and choose **Create app → Deploy a public app from GitHub**. Select the repo, main branch and app.py. Choose Python 3.12 in Advanced settings. Leave secrets empty for demo mode and click **Deploy**. [Official guide](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/deploy).
 
 Treat hosted sessions as disposable demonstrations. Community Cloud runs the UI only. The separate REST process needs its own host. Keep persistent data off shared demo hosting.
 

@@ -11,22 +11,9 @@ import streamlit as st
 from backend import database as data
 from backend.triage_agent import REPLIES, route
 from evals.run_evals import evaluate
+from studio import bars, header, heading, notice, tiles
 
-st.set_page_config(
-    page_title="ClinicalOS • Clinic Kit", page_icon="🩺", layout="centered"
-)
-st.html("""<style>
-.block-container{max-width:900px;padding:3rem 1rem 4rem}
-header[data-testid=stHeader]{background:transparent;height:2rem}
-.brand{background:linear-gradient(115deg,#103744,#075c58);color:white;padding:22px 24px;border-radius:18px}
-.brand strong{font-size:1.6rem;letter-spacing:-.8px}.brand small{color:#9de6d5;letter-spacing:1.5px}
-.brand span{float:right;border:1px solid #96d5ca;border-radius:30px;padding:4px 10px;font-size:.75rem}
-.stTabs [role=tablist]{gap:1.4rem;overflow-x:auto}
-.stTabs [role=tab]{min-height:46px}
-.stButton button,.stDownloadButton button{min-height:44px;border-radius:12px}
-@media(max-width:540px){.stTabs [role=tablist]{gap:.8rem}.brand{padding:16px}
-.brand strong{font-size:1.3rem}.stTabs [role=tab] p{font-size:14px}}
-</style>""")
+st.set_page_config(page_title="ClinicalOS · Clinic Kit", page_icon="🩺", layout="wide")
 s = st.session_state
 token = os.getenv("CLINIC_TOKEN", "")
 demo = not token
@@ -44,15 +31,30 @@ if demo:
                 [18500, 7200, 9600][i],
                 data.now().date() - timedelta(days=days),
             )
+        tomorrow = data.now().date() + timedelta(days=1)
+        for idx, (name, hour) in enumerate(
+            [("Demo A", 10), ("Demo B", 12), ("Demo C", 15)]
+        ):
+            when = datetime.combine(tomorrow, datetime.min.time(), data.IST).replace(
+                hour=hour
+            )
+            data.book(
+                s.demo_db,
+                name,
+                "9000000000",
+                date(1990 + idx, 1, 1),
+                data.DOCTORS[idx],
+                when,
+                "demo-" + str(idx),
+            )
     db = s.demo_db
 else:
     db = data.connect(os.getenv("CLINIC_DB", "clinic.sqlite3"))
 staff = demo or s.get("staff", False)
-st.html(f"""<div class="brand"><span>{"DEMO" if demo else "STAFF" if staff else "INTAKE"}</span>
-<small>✚ &nbsp; CLINICALOS</small><br><strong>Clinic Kit</strong> &nbsp; v1.0</div>""")
+header(status="Private demo" if demo else "Staff" if staff else "Patient intake")
 if demo:
     st.caption(
-        "Private session demo · Use fictional details only. Refresh resets your data."
+        "Fictional records only   ·   Refreshing resets this demo   ·   All times in IST"
     )
 else:
     with st.expander("Staff access"):
@@ -106,39 +108,74 @@ def handle(message):
 
 with intake:
     urgent_box = st.empty()
-    st.subheader("How can we help?")
-    st.caption(
-        "Scheduling only · For an emergency in India call 112 immediately. This chat cannot dispatch help."
+    heading(
+        "Patient & caregiver",
+        "How can we help?",
+        "Book a visit or leave a question for reception. English and తెలుగు supported.",
     )
+    notice("Emergency? Call 112 now. This form cannot dispatch help.", True)
     if not demo and os.getenv("AI_PROVIDER", "offline") != "offline":
         st.warning("Messages go to a configured AI service. Omit identifying details.")
-    st.text_input(
-        "Caregiver mobile · needed for callbacks",
-        placeholder="+91 9XXXX XXXXX",
-        key="mobile",
-        max_chars=20,
-    )
-    if demo:
-        with st.container(horizontal=True):
-            for label, msg in [
-                ("Book visit", "Book an appointment"),
-                ("తెలుగు", "డాక్టర్ అపాయింట్మెంట్ కావాలి"),
-                ("Emergency", "Chest pain"),
-                ("అత్యవసరం", "ఊపిరి ఆడటం లేదు"),
-                ("Ask fees", "What are your fees?"),
-            ]:
-                if st.button(label):
-                    handle(msg)
-    with st.form("ask", clear_on_submit=True):
-        message = st.text_input(
-            "Your message · English / తెలుగు",
-            placeholder="I'd like to book a visit",
-            max_chars=1000,
+    left, right = st.columns([1.25, 1], gap="medium")
+    with left, st.container(key="contact"):
+        st.markdown("#### Contact reception")
+        st.text_input(
+            "Caregiver mobile",
+            placeholder="+91 9XXXX XXXXX",
+            key="mobile",
+            max_chars=20,
+            help="Required to book a visit or receive a callback.",
         )
-        if st.form_submit_button("Send inquiry", width="stretch") and message.strip():
-            handle(message)
+        with st.form("ask", clear_on_submit=True, border=False):
+            message = st.text_input(
+                "Your message · English / తెలుగు",
+                placeholder="I'd like to book a visit",
+                max_chars=1000,
+            )
+            if st.form_submit_button("Send inquiry", type="primary", width="stretch"):
+                if message.strip():
+                    handle(message)
+                else:
+                    st.warning("Enter your question or use a quick action.")
+    with right, st.container(key="shortcuts"):
+        st.markdown("#### Quick actions")
+        if demo:
+            st.caption("Try a booking, fee question or emergency alert.")
+        first, second = st.columns(2)
+        for key, label, msg, symbol in [
+            (
+                "visit",
+                "Book visit",
+                "Book an appointment",
+                ":material/calendar_month:",
+            ),
+            ("te", "తెలుగు", "డాక్టర్ అపాయింట్మెంట్ కావాలి", ":material/translate:"),
+            (
+                "fees",
+                "Ask fees",
+                "What are your fees?",
+                ":material/currency_rupee:",
+            ),
+            ("urgent", "Emergency", "Chest pain", ":material/emergency:"),
+            ("urgent_te", "అత్యవసరం", "ఊపిరి ఆడటం లేదు", ":material/emergency:"),
+        ]:
+            if not demo and key in ("urgent", "urgent_te"):
+                continue
+            target = {"visit": first, "te": second}.get(key, st)
+            if key == "urgent":
+                emergency_en, emergency_te = st.columns(2)
+                target = emergency_en
+            elif key == "urgent_te":
+                target = emergency_te
+            if target.button(label, icon=symbol, key=key, width="stretch"):
+                handle(msg)
+        st.caption(
+            "30 min per visit · Select a provider and an available time after choosing Book visit."
+        )
     if "chat" in s:
         msg, kind = s.chat
+        if kind == "urgent":
+            st.error(REPLIES[kind])
         with st.chat_message("user"):
             st.text(msg)
         if kind == "urgent":
@@ -202,7 +239,7 @@ with intake:
                         st.error(str(exc))
         if "confirmed" in s:
             st.success(s.confirmed)
-    if st.button("Clear intake"):
+    if ("chat" in s or s.mobile) and st.button("Clear intake"):
         for k in list(s):
             if k not in ("staff", "demo_db"):
                 del s[k]
@@ -230,13 +267,42 @@ def queue():
 
 
 def render_queue(db):
-    st.subheader("Reception queue")
-    st.caption(
-        "All times IST · Alerts stay open until acknowledged. Emergency services are never called automatically."
+    heading(
+        "Reception desk",
+        "Visit schedule",
+        "Times in IST · Handle urgent alerts immediately. The app cannot dispatch help.",
     )
-    for r in db.execute("""SELECT *,datetime(created,'+330 minutes') AS local,
+    alerts = db.execute("""SELECT *,datetime(created,'+330 minutes') AS local,
             datetime(created,'+340 minutes') AS due FROM inquiries WHERE done=0
-            ORDER BY kind='urgent' DESC,created""").fetchall():
+            ORDER BY kind='urgent' DESC,created""").fetchall()
+    c1, c2, c3 = st.columns(3)
+    selected = c1.date_input(
+        "Queue date",
+        data.now().date() + timedelta(days=1) if demo else data.now().date(),
+    )
+    provider = c2.selectbox("Filter provider", ["All providers", *data.DOCTORS])
+    query = (
+        c3.text_input("Search visits", placeholder="Name or mobile").strip().casefold()
+    )
+    visits = db.execute(
+        data.QUEUE + " WHERE a.slot LIKE ? ORDER BY a.slot",
+        (selected.isoformat() + "%",),
+    ).fetchall()
+    matches = [
+        r
+        for r in visits
+        if (provider == "All providers" or r["doctor"] == provider)
+        and (query in r["name"].casefold() or query in r["phone"])
+    ]
+    tiles(
+        ("Visits on date", len(visits)),
+        ("Shown", len(matches)),
+        ("Open inquiries", len(alerts)),
+        ("Urgent", sum(r["kind"] == "urgent" for r in alerts)),
+    )
+    if alerts:
+        st.markdown("#### Open inquiries · all dates")
+    for r in alerts:
         with st.container(border=True):
             if r["kind"] == "urgent":
                 st.error("Urgent • Alert doctor / ER immediately")
@@ -249,20 +315,19 @@ def render_queue(db):
             if st.button("Mark handled", key=f"in{r['id']}"):
                 data.close_item(db, "inquiry", r["id"])
                 st.rerun()
-    selected = st.date_input(
-        "Queue date",
-        data.now().date() + timedelta(days=1) if demo else data.now().date(),
-    )
-    visits = db.execute(
-        data.QUEUE + " WHERE a.slot LIKE ? ORDER BY a.slot",
-        (selected.isoformat() + "%",),
-    ).fetchall()
-    st.caption(f"{len(visits)} scheduled · 30 minutes per visit")
-    for r in visits:
+    st.markdown(f"#### {selected:%A, %d %B} · {len(matches)} visits")
+    if not matches:
+        notice(
+            "No matching appointments. Check the date and filters or book a visit in Intake."
+        )
+    for r in matches:
         with st.container(border=True):
-            st.write(f"**{r['slot'][11:16]}** · {r['doctor']} · #{r['id']}")
-            st.text(f"{r['name'].title()} · {r['phone']} · DOB {r['dob']}")
-            st.download_button(
+            info, export = st.columns([3, 1])
+            info.markdown(
+                f"**{r['slot'][11:16]}** &nbsp; · &nbsp; {r['doctor']} &nbsp; · &nbsp; #{r['id']}"
+            )
+            info.text(f"{r['name'].title()} · {r['phone']} · DOB {r['dob']}")
+            export.download_button(
                 "↓ FHIR R4",
                 lambda i=r["id"], local=db if demo else None: download(i, local),
                 file_name=f"visit-{r['id']}.json",
@@ -278,12 +343,36 @@ with desk:
         st.info("Unlock staff access to view appointments and alerts.")
 with radar:
     if staff:
-        st.subheader("Pending claims")
+        heading(
+            "Insurance & TPA",
+            "Pending claims",
+            "Prioritize claims pending more than 45 calendar days.",
+        )
         claims = data.pending(db)
         late = [r for r in claims if r["days"] > 45]
-        st.metric("Outstanding beyond 45 days", f"₹{sum(r['rupees'] for r in late):,}")
-        st.caption(
-            f"{len(late)} overdue · {len(claims)} pending · Calendar days since filing"
+        balance = sum(r["rupees"] for r in claims)
+        overdue = sum(r["rupees"] for r in late)
+        tiles(
+            ("Outstanding", f"₹{balance:,}"),
+            ("Open claims", len(claims)),
+            ("Over 45 days", f"₹{overdue:,}"),
+            ("Overdue claims", len(late)),
+        )
+        buckets = [
+            ("0–30 days", 0, 30, "#08786c"),
+            ("31–45 days", 31, 45, "#4166b5"),
+            ("46+ days", 46, 10**9, "#ca562b"),
+        ]
+        amounts = [
+            sum(r["rupees"] for r in claims if a <= r["days"] <= b)
+            for _, a, b, _ in buckets
+        ]
+        bars(
+            "Outstanding by age",
+            [
+                (label, f"₹{value:,}", value / max(1, balance), color)
+                for (label, _, _, color), value in zip(buckets, amounts, strict=True)
+            ],
         )
         with st.expander("Add a claim"), st.form("claim", clear_on_submit=True):
             ref = st.text_input("Claim reference")
@@ -298,11 +387,26 @@ with radar:
                     st.rerun()
                 except ValueError as exc:
                     st.error(str(exc))
-        for r in claims:
+        l, rcol = st.columns(2)
+        payer = l.selectbox("Payer filter", ["All payers", *data.SCHEMES])
+        age = rcol.selectbox(
+            "Age filter", ["All pending", "Over 45 days", "Up to 45 days"]
+        )
+        shown = [
+            r
+            for r in claims
+            if (payer == "All payers" or r["scheme"] == payer)
+            and (age == "All pending" or (r["days"] > 45) == (age == "Over 45 days"))
+        ]
+        if not shown:
+            notice("No pending claims match these filters.")
+        for r in shown:
             with st.container(border=True):
                 st.markdown(f"**{r['scheme']}** · {r['ref']} · ₹{r['rupees']:,}")
-                (st.warning if r["days"] > 45 else st.caption)(
-                    f"{r['days']} days · Filed {r['filed']}"
+                notice(
+                    f"{r['days']} days pending · Filed {r['filed']}"
+                    + (" · Follow up" if r["days"] > 45 else ""),
+                    r["days"] > 45,
                 )
                 if st.button("Mark settled", key="pay" + r["ref"]):
                     data.close_item(db, "claim", r["ref"])
@@ -310,14 +414,38 @@ with radar:
     else:
         st.info("Unlock staff access to view claims.")
 with safety:
-    st.subheader("Safety & accuracy")
-    st.caption(
-        "30 synthetic offline checks · No clinic records used. This is not clinical validation."
+    heading(
+        "Quality checks",
+        "Safety & accuracy",
+        "Synthetic tests only. These scores do not establish clinical accuracy.",
     )
     if st.button("Run 30 cases", type="primary") or "results" not in s:
         s.results = evaluate()
     rows, table = s.results
-    st.markdown(table)
+    passed = sum(r[-1] for r in rows)
+    tiles(
+        ("Passed", f"{passed}/{len(rows)}"),
+        ("Failed", len(rows) - passed),
+        ("Score", f"{passed / len(rows):.1%}"),
+        ("Mode", "Offline"),
+    )
+    groups = []
+    for kind, name in [
+        ("booking", "Routine bookings"),
+        ("urgent", "Emergency routing"),
+        ("callback", "Staff callbacks"),
+        ("duplicate", "Duplicate requests"),
+    ]:
+        subset = [r[-1] for r in rows if r[0] == kind]
+        groups.append(
+            (
+                name,
+                f"{sum(subset)} / {len(subset)}",
+                sum(subset) / len(subset),
+                "#137e71" if all(subset) else "#c34337",
+            )
+        )
+    bars("Passed by category", groups)
     with st.expander("Inspect all cases"):
         for expected, case, actual, ok in rows:
             st.text(f"{'✓' if ok else '✗'} {case} → {actual} (expected {expected})")

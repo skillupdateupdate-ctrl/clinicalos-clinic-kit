@@ -1,4 +1,4 @@
-# ClinicalOS Clinic Kit v1.0
+# ClinicalOS Clinic Kit v1.1
 
 Use Python 3.12. Run from the repository root.
 

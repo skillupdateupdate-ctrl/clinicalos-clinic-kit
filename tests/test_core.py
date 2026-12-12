@@ -168,7 +168,9 @@ def test_ui(monkeypatch):
     ui.date_input[0].set_value(date(2000, 1, 1))
     click("Confirm appointment")
     assert any("Booked" in r.value for r in ui.success)
-    assert len(ui.get("download_button")) == 1
+    assert (
+        len(ui.get("download_button")) == 4
+    )  # Three sample visits and the new booking
 
 
 def test_locked(monkeypatch, tmp_path):
@@ -204,3 +206,22 @@ def test_unfinished_booking(db):
     assert [
         r["kind"] for r in db.execute("SELECT kind FROM inquiries WHERE done=0")
     ] == ["urgent"]
+
+
+def test_demo_filters(monkeypatch):
+    monkeypatch.delenv("CLINIC_TOKEN", raising=False)
+    ui = AppTest.from_file(str(Path("app.py").resolve()), default_timeout=15).run()
+    assert len(ui.get("download_button")) == 3
+    next(w for w in ui.selectbox if w.label == "Filter provider").set_value(
+        "Dental"
+    ).run()
+    assert len(ui.get("download_button")) == 1
+    next(w for w in ui.text_input if w.label == "Search visits").input("no match").run()
+    assert not ui.get("download_button")
+    next(w for w in ui.selectbox if w.label == "Age filter").set_value(
+        "Over 45 days"
+    ).run()
+    actions = [w for w in ui.button if w.label == "Mark settled"]
+    assert len(actions) == 1
+    actions[0].click().run()
+    assert not ui.exception and not [w for w in ui.button if w.label == "Mark settled"]

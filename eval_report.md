@@ -1,4 +1,4 @@
-# ClinicalOS v1.0 · Offline benchmark
+# ClinicalOS v1.1 · Offline benchmark
 
 Synthetic cases only. No estimate of clinical sensitivity.
 
