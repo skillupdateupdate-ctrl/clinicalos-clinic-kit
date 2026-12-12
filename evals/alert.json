@@ -1,0 +1,165 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:a0987565-5271-5742-9e05-80522cd93a0e",
+      "resource": {
+        "resourceType": "Flag",
+        "id": "a0987565-5271-5742-9e05-80522cd93a0e",
+        "subject": {
+          "identifier": {
+            "system": "urn:ietf:rfc:3986",
+            "value": "urn:uuid:6f8c3df3-eaca-4544-80cb-91663d0f0aab"
+          }
+        },
+        "extension": [
+          {
+            "url": "urn:uuid:f391149f-5ecb-47e0-998b-3a81eafc8813",
+            "valueString": "9104eded-8968-4855-be7f-2a4cf52ca995"
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "urn:uuid:ae6d15e8-f337-48a6-9a8d-d14761a780c9",
+              "code": "respiratory-urgent"
+            }
+          ]
+        },
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:uuid:ae6d15e8-f337-48a6-9a8d-d14761a780c9",
+              "code": "demo"
+            }
+          ]
+        },
+        "status": "active"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:7eda5c7d-4b44-5f7a-ac57-3bfff34dd94c",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "7eda5c7d-4b44-5f7a-ac57-3bfff34dd94c",
+        "subject": {
+          "identifier": {
+            "system": "urn:ietf:rfc:3986",
+            "value": "urn:uuid:6f8c3df3-eaca-4544-80cb-91663d0f0aab"
+          }
+        },
+        "extension": [
+          {
+            "url": "urn:uuid:f391149f-5ecb-47e0-998b-3a81eafc8813",
+            "valueString": "9104eded-8968-4855-be7f-2a4cf52ca995"
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "urn:uuid:ae6d15e8-f337-48a6-9a8d-d14761a780c9",
+              "code": "tier"
+            }
+          ]
+        },
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:uuid:ae6d15e8-f337-48a6-9a8d-d14761a780c9",
+              "code": "demo"
+            }
+          ]
+        },
+        "status": "preliminary",
+        "valueQuantity": {
+          "value": 2,
+          "system": "http://unitsofmeasure.org",
+          "code": "1"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:d85d1fb2-718a-5cc7-83b1-8cc2b96eac30",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "d85d1fb2-718a-5cc7-83b1-8cc2b96eac30",
+        "subject": {
+          "identifier": {
+            "system": "urn:ietf:rfc:3986",
+            "value": "urn:uuid:6f8c3df3-eaca-4544-80cb-91663d0f0aab"
+          }
+        },
+        "extension": [
+          {
+            "url": "urn:uuid:f391149f-5ecb-47e0-998b-3a81eafc8813",
+            "valueString": "9104eded-8968-4855-be7f-2a4cf52ca995"
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "urn:uuid:ae6d15e8-f337-48a6-9a8d-d14761a780c9",
+              "code": "fatigue"
+            }
+          ]
+        },
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:uuid:ae6d15e8-f337-48a6-9a8d-d14761a780c9",
+              "code": "demo"
+            }
+          ]
+        },
+        "status": "preliminary",
+        "valueQuantity": {
+          "value": 8,
+          "system": "http://unitsofmeasure.org",
+          "code": "1"
+        }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:9663c256-9ba5-5a61-bcf7-2e50d3adf8d8",
+      "resource": {
+        "resourceType": "Observation",
+        "id": "9663c256-9ba5-5a61-bcf7-2e50d3adf8d8",
+        "subject": {
+          "identifier": {
+            "system": "urn:ietf:rfc:3986",
+            "value": "urn:uuid:6f8c3df3-eaca-4544-80cb-91663d0f0aab"
+          }
+        },
+        "extension": [
+          {
+            "url": "urn:uuid:f391149f-5ecb-47e0-998b-3a81eafc8813",
+            "valueString": "9104eded-8968-4855-be7f-2a4cf52ca995"
+          }
+        ],
+        "code": {
+          "coding": [
+            {
+              "system": "urn:uuid:ae6d15e8-f337-48a6-9a8d-d14761a780c9",
+              "code": "asymmetry"
+            }
+          ]
+        },
+        "meta": {
+          "tag": [
+            {
+              "system": "urn:uuid:ae6d15e8-f337-48a6-9a8d-d14761a780c9",
+              "code": "demo"
+            }
+          ]
+        },
+        "status": "preliminary",
+        "valueQuantity": {
+          "value": 0.2,
+          "system": "http://unitsofmeasure.org",
+          "code": "1"
+        }
+      }
+    }
+  ]
+}

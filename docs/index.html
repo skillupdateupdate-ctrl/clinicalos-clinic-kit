@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClinicalOS Sovereign MedTech Hub</title>
+<meta name="description" content="Explore clinic scheduling, microscopy and research prototypes for India and the GCC.">
+<meta name="theme-color" content="#07121b">
+<link rel="stylesheet" href="styles.css">
+<script defer src="script.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body>
+<header><nav class="wrap flex items-center justify-between"><a class="brand" href="#home"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path d="M2 13H13V2H23V13H34V23H23V34H13V23H2Z" fill="#57e6ca"/><path d="M2 18H13L16 13L20 23L23 18H34" fill="none" stroke="#06171c" stroke-width="2"/></svg>Clinical<span>OS</span></a><div class="links"><a href="#map">Architecture</a><a href="#roi">ROI calculator</a><a href="#gcc">GCC</a></div><a class="btn slim" href="#pilot">Request demo ↗</a></nav></header>
+<main id="home" class="wrap">
+<section class="hero grid">
+<div><div class="eyebrow"><i></i>Sovereign MedTech Hub</div>
+<h1>Clinic infrastructure.<br><em>Under your control.</em></h1>
+<p class="lead">From the first missed call to a linked lab report. Explore a local-first workflow for independent clinics in India and the GCC.</p>
+<div class="actions"><a id="clinic" class="btn primary" target="_blank" rel="noopener noreferrer" href="#map">ClinicalOS v2.0 demo ↗</a><a id="hemo" class="btn" target="_blank" rel="noopener noreferrer" href="#map">HemoScanQuantum v1.2 demo ↗</a></div>
+<p class="fine">Demo links pending verification · Fictional data only<br><a href="https://github.com/skillupdateupdate-ctrl/clinicalos-clinic-kit">Explore v2.5 source ↗</a> &nbsp; <a href="https://github.com/skillupdateupdate-ctrl/hemoscan-quantum-v1">Microscopy source ↗</a></p>
+</div>
+<div class="scope">
+<svg viewBox="0 0 460 420" role="img" aria-label="Illustration of a red blood cell under an optical scanner">
+<defs>
+<radialGradient id="r" cx=".48" cy=".45" r=".55"><stop stop-color="#340e35"/><stop offset=".28" stop-color="#962244"/><stop offset=".61" stop-color="#e84868"/><stop offset=".8" stop-color="#ff8d91"/><stop offset=".9" stop-color="#c33753"/><stop offset="1" stop-color="#450f2d"/></radialGradient>
+<pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M0 2V0H2" stroke="#67dac3" fill="none"/></pattern>
+<g id="cell"><ellipse rx="99" ry="75" fill="url(#r)"/><ellipse rx="94" ry="71" fill="none" stroke="#ffc2a5" opacity=".45"/></g>
+</defs>
+<rect width="460" height="420" fill="url(#grid)" opacity=".4"/>
+<g fill="none" stroke="#50dabc" transform="translate(230 210)">
+<circle r="172" stroke-dasharray="1 5" stroke-width="6"/><circle r="151" opacity=".35"/><circle r="196" opacity=".15"/><path d="M-220 0H220M0 -200V200" opacity=".25"/><path d="M-150 -83A172 172 0 0 1 46 -166M150 83A172 172 0 0 1 45 166" stroke-width="3"/></g>
+<use href="#cell" transform="translate(350 110) rotate(38) scale(.39)" opacity=".8"/>
+<use href="#cell" transform="translate(99 300) rotate(52) scale(.47)"/>
+<use href="#cell" transform="translate(225 206) rotate(-29) scale(1.13)"/>
+<g stroke="#afffec" stroke-width="2" fill="none"><path d="M111 139V113H137M318 113H344V139M344 273V299H318M137 299H111V273"/><path d="M251 222L335 327H433" stroke-width="1"/></g>
+<circle cx="251" cy="222" r="4" fill="#fff"/><text x="334" y="347" fill="#9effe8" font-family="monospace" font-size="12">RBC / DEMO</text>
+</svg>
+</div></section>
+<div class="strip"><div><b>30 / 30</b>ClinicalOS software cases</div><div><b>15 / 15</b>Synthetic smear fields</div><div><b>FHIR R4</b>File-based handoff</div></div>
+<section id="map"><p class="eyebrow">01 / Architecture</p><h2>Follow a visit</h2><p>Choose a step to see what moves between modules.</p>
+<div class="nodes" id="nodes"></div><div class="card detail" aria-live="polite"><div><small id="state"></small><h3 id="title"></h3></div><p id="description"></p></div>
+<p class="fine">Design goal · Sovereign, Zero-Cloud-Leakage Clinic Infrastructure — Built for Indian &amp; GCC Healthcare. This goal requires an isolated, audited local installation. Hosted demos, CDN assets and WhatsApp use external services.</p></section>
+<section id="roi"><p class="eyebrow">02 / India · illustrative economics</p><h2>What could your desk recover?</h2>
+<div class="two"><div class="card ranges">
+<label for="patients">Patients per day <output id="pv"></output></label><input type="range" id="patients" min="0" max="250" value="40">
+<label for="missed">Missed calls per day <output id="mv"></output></label><input type="range" id="missed" min="0" max="50" value="4">
+<label for="pending">TPA / NTR claims over 45 days <output id="cv"></output></label><input type="range" id="pending" min="0" max="2000000" step="5000" value="125000">
+</div><div class="card return" aria-live="polite"><small>Monthly contribution after ₹999 plan</small><strong id="net"></strong><dl><dt>Estimated desk time saved</dt><dd id="hours"></dd><dt>Extra visit contribution</dt><dd id="gain"></dd><dt>₹25,000 setup payback</dt><dd id="months"></dd><dt>Potential cash released separately</dt><dd id="cash"></dd></dl></div></div>
+<details><summary>View assumptions and calculation</summary>26 working days, 90 seconds saved per patient, 20% of missed calls become attended visits, ₹250 contribution per visit. The alternative one-time setup fee is divided by monthly contribution before subscription. Cash released assumes 10% of the overdue balance is collected sooner. It is excluded from profit. No labour savings are monetised. Actual results and costs vary.</details></section>
+<section id="gcc"><div class="card enterprise"><p class="eyebrow">03 / GCC &amp; international</p><h2>Local deployment, regional review</h2><div class="two"><div><h3>Available for evaluation</h3><p>Self-hosted SQLite, staff roles, encrypted backups and FHIR R4 file exchange. ClinicalOS passed 30/30 synthetic cases. HemoScan passed 15/15 synthetic fields.</p></div><div><h3>Integration roadmap</h3><p>Saudi NPHIES and Dubai NABIDH require separate mapping, onboarding and testing. Neither connection is certified or active. Confirm data residency, language and local emergency workflows before a pilot.</p></div></div></div></section>
+<section id="pilot"><div class="two"><div><p class="eyebrow">04 / Vijayawada &amp; Eluru</p><div class="toggle"><button id="en" aria-pressed="true">English</button><button id="te" aria-pressed="false">తెలుగు</button></div><div id="copy"><h2 id="offer">Three clinics. 14 days free.</h2><p id="pitch">Try QR booking and claim follow-up with sample records. Compare desk time, unanswered requests and overdue claims. Review results together before deciding whether to continue.</p></div><a class="textlink" href="pitch/clinic-pilot-onepager.html">Print the clinic brief ↗</a></div>
+<form id="request" class="card"><h3>Request a walkthrough</h3><label>Clinic name<input name="clinic" required maxlength="80" placeholder="Clinic or practice"></label><label>City<input name="city" required maxlength="60" placeholder="City"></label>
+<fieldset><legend>Modules</legend><label><input type="checkbox" name="module" value="ClinicalOS" checked> ClinicalOS</label><label><input type="checkbox" name="module" value="HemoScanQuantum"> HemoScanQuantum</label><label><input type="checkbox" name="module" value="RAKSHA preview"> RAKSHA preview</label></fieldset>
+<button class="btn primary" type="submit">Open WhatsApp draft ↗</button><p class="fine" id="hint" role="status">No patient information. Review the recipient before sending.</p></form></div></section>
+</main><footer class="wrap">Research &amp; Pilot Demonstrator — Not a Certified Medical Device</footer>
+</body></html>

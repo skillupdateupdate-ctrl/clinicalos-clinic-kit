@@ -10,7 +10,7 @@ import qrcode
 import requests
 import streamlit as st
 
-from backend import access, fhir
+from backend import access, fhir, auth, backup, research_export
 from backend import database as data
 from backend.triage_agent import REPLIES, route
 from evals.run_evals import evaluate
@@ -18,11 +18,7 @@ from studio import bars, header, heading, notice, tiles
 
 st.set_page_config(page_title="ClinicalOS · Clinic Kit", page_icon="🩺", layout="wide")
 s = st.session_state
-try:
-    pin, demo = access.settings()
-except ValueError as exc:
-    st.error(str(exc))
-    st.stop()
+demo = os.getenv("CLINICALOS_DEMO_MODE", "").lower() == "true"
 if demo:
     if "demo_db" not in s:
         s.demo_db = data.connect(":memory:")
@@ -60,6 +56,16 @@ else:
         )
         st.stop()
 
+try:
+    auth.bootstrap(db, demo)
+except ValueError as exc:
+    header(status="Setup required")
+    st.error(str(exc))
+    st.caption(
+        "Use Streamlit Settings → Secrets. Never enter credentials in the patient form."
+    )
+    st.stop()
+db.actor = ("public", "intake")
 view = st.query_params.get("view", "")
 staff = view == "staff"
 header(
@@ -71,35 +77,60 @@ header(
 if demo:
     st.caption("Demo · Fictional data only · Refresh resets this session · IST")
 if staff:
-    if time.time() >= s.get("until", 0) or s.get("tenant") != str(fhir.namespace(db)):
+    try:
+        role = auth.authorize(db, s.get("ticket"))
+    except PermissionError:
         heading(
-            "Restricted access",
-            "Staff sign-in",
-            "Desk, claims, lab reports and safety checks",
+            "Private workspace", "Staff sign-in", "Use your individual clinic account."
         )
         if demo:
-            st.info("Demo PIN · 1234 · Sample data only")
+            st.info(
+                "Isolated demo · Username admin, doctor, reception or lab_tech · Password "
+                + auth.DEMO
+            )
         with st.form("login", clear_on_submit=True):
-            attempt = st.text_input("Staff PIN", type="password", max_chars=16)
+            username = st.text_input("Username", max_chars=40)
+            password = st.text_input("Password", type="password", max_chars=256)
             if st.form_submit_button("Unlock", type="primary"):
-                if access.authenticate(db, pin, attempt):
-                    s.until = time.time() + 900
-                    s.ticket = {"active": True}
-                    s.tenant = str(fhir.namespace(db))
+                ticket = auth.login(db, username, password)
+                if ticket:
+                    s.ticket = ticket
+                    s.until = ticket["until"]
+                    s.tenant = ticket["tenant"]
                     st.rerun()
-                st.error("Access denied. After five failed attempts wait five minutes.")
+                st.error(
+                    "Access denied. Five failed attempts lock this account for five minutes."
+                )
         if st.button("Patient intake"):
             st.query_params.clear()
             st.rerun()
         st.stop()
     with st.container(horizontal=True, vertical_alignment="center"):
         if st.button("Lock desk", icon=":material/lock:"):
-            s.get("ticket", {})["active"] = False
-            s.pop("until", None)
-            s.pop("tenant", None)
+            data.audit(db, "logout", "session")
+            s.ticket["active"] = False
+            for k in list(s):
+                if k != "demo_db":
+                    del s[k]
             st.rerun()
-        st.caption("Staff session · Locks after 15 minutes · All times IST")
-    desk, radar, lab, safety = st.tabs(["Desk", "Claims", "Lab Reports", "Safety"])
+        if role != "lab_tech" and st.button("Patient intake"):
+            s.ticket["active"] = False
+            st.query_params.clear()
+            st.rerun()
+        st.caption(f"{s.ticket['name']} · {role} · 15 min session · IST")
+    allowed = auth.ROLES[role]
+    panels = dict(zip(allowed, st.tabs(allowed)))
+
+    def panel(name):
+        auth.authorize(db, s.ticket, name)
+        return panels[name]
+
+    @st.fragment(run_every="20s")
+    def guard():
+        if time.time() >= s.get("until", 0):
+            st.rerun()
+
+    guard()
 else:
     s.get("ticket", {})["active"] = False
     s.pop("until", None)
@@ -326,10 +357,12 @@ def download(ident, local, expires, ticket, tenant):
         raise PermissionError("Sign in again")
 
     if local is not None:
+        auth.authorize(local, ticket, "Lab Reports")
         return json.dumps(data.bundle(local, ident), indent=2)
     from contextlib import closing
 
     with closing(data.configured()) as conn:
+        auth.authorize(conn, ticket, "Lab Reports")
         if str(fhir.namespace(conn)) != tenant:
             raise PermissionError("Clinic changed")
         return json.dumps(data.bundle(conn, ident), indent=2)
@@ -352,6 +385,27 @@ def queue():
 
 
 def render_queue(db):
+    try:
+        auth.authorize(db, s.ticket, "Desk")
+    except PermissionError:
+        st.rerun()
+    for alert in db.execute(
+        """SELECT n.*,p.name FROM neuro_events n JOIN appointments a ON a.id=n.visit_id JOIN patients p ON p.id=a.patient_id WHERE priority>0 AND ack_time IS NULL ORDER BY priority DESC,n.id"""
+    ):
+        if alert["priority"] == 2:
+            st.error(
+                "Urgent respiratory flag · Alert the doctor and seek emergency care immediately. India 112."
+            )
+        else:
+            st.warning("RAKSHA · Clinical review requested")
+        st.text(
+            f"Visit #{alert['visit_id']} · {alert['name']} · {alert['created']} UTC"
+        )
+        if role in ("doctor", "admin") and st.button(
+            "Acknowledge", key=f"ack{alert['id']}"
+        ):
+            fhir.acknowledge(db, s.ticket, alert["id"])
+            st.rerun()
     heading(
         "Reception desk",
         "Visit schedule",
@@ -445,6 +499,8 @@ def render_queue(db):
                 icon=":material/chat:",
                 width="stretch",
             )
+            if role == "reception":
+                continue
             if r["abha_number"]:
                 info.caption("ABHA linked · •••• " + r["abha_number"][-4:])
             else:
@@ -473,197 +529,341 @@ def render_queue(db):
             )
 
 
-with desk:
-    if staff:
-        queue()
-    else:
-        st.info("Unlock staff access to view appointments and alerts.")
-with radar:
-    if staff:
-        heading(
-            "Insurance & TPA",
-            "Pending claims",
-            "Prioritize claims pending more than 45 calendar days.",
-        )
-        claims = data.pending(db)
-        late = [r for r in claims if r["days"] > 45]
-        balance = sum(r["rupees"] for r in claims)
-        overdue = sum(r["rupees"] for r in late)
-        tiles(
-            ("Outstanding", f"₹{balance:,}"),
-            ("Open claims", len(claims)),
-            ("Over 45 days", f"₹{overdue:,}"),
-            ("Overdue claims", len(late)),
-        )
-        buckets = [
-            ("0–30 days", 0, 30, "#08786c"),
-            ("31–45 days", 31, 45, "#4166b5"),
-            ("46+ days", 46, 10**9, "#ca562b"),
-        ]
-        amounts = [
-            sum(r["rupees"] for r in claims if a <= r["days"] <= b)
-            for _, a, b, _ in buckets
-        ]
-        bars(
-            "Outstanding by age",
-            [
-                (label, f"₹{value:,}", value / max(1, balance), color)
-                for (label, _, _, color), value in zip(buckets, amounts, strict=True)
-            ],
-        )
-        with st.expander("Add a claim"), st.form("claim", clear_on_submit=True):
-            ref = st.text_input("Claim reference")
-            scheme = st.selectbox("Payer", data.SCHEMES)
-            amount = st.number_input("Amount in rupees", 1, 100000000)
-            filed = st.date_input(
-                "Filed on", data.now().date(), max_value=data.now().date()
+if "Desk" in panels:
+    with panel("Desk"):
+        if staff:
+            queue()
+        else:
+            st.info("Unlock staff access to view appointments and alerts.")
+if "Claims" in panels:
+    with panel("Claims"):
+        if staff:
+            heading(
+                "Insurance & TPA",
+                "Pending claims",
+                "Prioritize claims pending more than 45 calendar days.",
             )
-            if st.form_submit_button("Save claim"):
-                try:
-                    data.claim(db, ref, scheme, amount, filed)
-                    st.rerun()
-                except ValueError as exc:
-                    st.error(str(exc))
-        l, rcol = st.columns(2)
-        payer = l.selectbox("Payer filter", ["All payers", *data.SCHEMES])
-        age = rcol.selectbox(
-            "Age filter", ["All pending", "Over 45 days", "Up to 45 days"]
-        )
-        shown = [
-            r
-            for r in claims
-            if (payer == "All payers" or r["scheme"] == payer)
-            and (age == "All pending" or (r["days"] > 45) == (age == "Over 45 days"))
-        ]
-        if not shown:
-            notice("No pending claims match these filters.")
-        for r in shown:
-            with st.container(border=True):
-                st.markdown(f"**{r['scheme']}** · {r['ref']} · ₹{r['rupees']:,}")
-                notice(
-                    f"{r['days']} days pending · Filed {r['filed']}"
-                    + (" · Follow up" if r["days"] > 45 else ""),
-                    r["days"] > 45,
-                )
-                if st.button("Mark settled", key="pay" + r["ref"]):
-                    data.close_item(db, "claim", r["ref"])
-                    st.rerun()
-    else:
-        st.info("Unlock staff access to view claims.")
-with lab:
-    heading(
-        "Laboratory · HemoScanQuantum",
-        "Report inbox",
-        "Preliminary measurements only. Verify identity and source before linking.",
-    )
-    reports = db.execute(
-        """SELECT r.*,p.name FROM diagnostic_reports r JOIN patients p ON p.id=r.patient_id ORDER BY r.id DESC LIMIT 100"""
-    ).fetchall()
-    visits = db.execute(data.QUEUE + " ORDER BY a.slot DESC").fetchall()
-    if not visits:
-        notice("Book a visit before importing a lab report.")
-    else:
-        options = {
-            v[
-                "id"
-            ]: f"#{v['id']} · {v['name'].title()} · {v['dob']} · {v['slot'][:16]} · {v['doctor']}"
-            for v in visits
-        }
-        visit = st.selectbox(
-            "1   Select visit · Verify name, birth date and time",
-            list(options),
-            format_func=options.get,
-        )
-        row = next(v for v in visits if v["id"] == visit)
-        st.text(options[visit])
-        st.caption(
-            "2   Copy this code into HemoScan → ClinicalOS handoff. Treat it as confidential."
-        )
-        st.code(fhir.link_code(fhir.namespace(db), row), language=None, wrap_lines=True)
-        with st.form(f"lab-{visit}", clear_on_submit=True):
-            upload = st.file_uploader(
-                "3   HemoScan DiagnosticReport · JSON up to 64 KB",
-                type="json",
-                max_upload_size=1,
-            )
-            pasted = st.text_area("Or paste report JSON", max_chars=65536)
-            reader = st.text_input(
-                "Actual interpreting practitioner, if reviewed", max_chars=100
-            )
-            verified = st.checkbox("I checked the source, patient and visit")
-            if st.form_submit_button("Link report", type="primary"):
-                try:
-                    if (
-                        not verified
-                        or (upload and pasted)
-                        or (upload and upload.size > 65536)
-                    ):
-                        raise ValueError(
-                            "Verify the visit and submit one report up to 64 KB."
-                        )
-                    ident = fhir.import_report(
-                        db, visit, upload.getvalue() if upload else pasted, reader, demo
-                    )
-                    s.receipt = f"Report #{ident} linked to visit #{visit}"
-                    st.rerun()
-                except ValueError as exc:
-                    st.error(str(exc))
-    if "receipt" in s:
-        st.success(s.pop("receipt"))
-    st.markdown("#### Recent reports · Latest 100")
-    if not reports:
-        notice(
-            "No linked reports yet. Use a synthetic field for the demo."
-            if demo
-            else "No linked reports yet."
-        )
-    for r in reports:
-        with st.container(border=True):
-            st.text(
-                f"Visit #{r['visit_id']} · {r['name'].title()} · {r['created']} UTC"
-            )
-            st.text(r["summary"])
-            m = json.loads(r["morphometry"])
+            claims = data.pending(db)
+            late = [r for r in claims if r["days"] > 45]
+            balance = sum(r["rupees"] for r in claims)
+            overdue = sum(r["rupees"] for r in late)
             tiles(
-                ("Candidates", m["count"]),
-                ("Diameter", f"{m['diameter']:.2f} µm"),
-                ("Circularity", f"{m['circularity']:.3f}"),
-                ("Pallor", f"{m['pallor']:.1%}"),
+                ("Outstanding", f"₹{balance:,}"),
+                ("Open claims", len(claims)),
+                ("Over 45 days", f"₹{overdue:,}"),
+                ("Overdue claims", len(late)),
             )
-            st.caption(f"Scale {m['scale']} µm/px · Preliminary · Export from Desk")
-with safety:
-    heading(
-        "Quality checks",
-        "Safety & accuracy",
-        "Synthetic tests only. These scores do not establish clinical accuracy.",
-    )
-    if st.button("Run 30 cases", type="primary") or "results" not in s:
-        s.results = evaluate()
-    rows, table = s.results
-    passed = sum(r[-1] for r in rows)
-    tiles(
-        ("Passed", f"{passed}/{len(rows)}"),
-        ("Failed", len(rows) - passed),
-        ("Score", f"{passed / len(rows):.1%}"),
-        ("Mode", "Offline"),
-    )
-    groups = []
-    for kind, name in [
-        ("booking", "Routine bookings"),
-        ("urgent", "Emergency routing"),
-        ("callback", "Staff callbacks"),
-        ("duplicate", "Duplicate requests"),
-    ]:
-        subset = [r[-1] for r in rows if r[0] == kind]
-        groups.append(
-            (
-                name,
-                f"{sum(subset)} / {len(subset)}",
-                sum(subset) / len(subset),
-                "#137e71" if all(subset) else "#c34337",
+            buckets = [
+                ("0–30 days", 0, 30, "#08786c"),
+                ("31–45 days", 31, 45, "#4166b5"),
+                ("46+ days", 46, 10**9, "#ca562b"),
+            ]
+            amounts = [
+                sum(r["rupees"] for r in claims if a <= r["days"] <= b)
+                for _, a, b, _ in buckets
+            ]
+            bars(
+                "Outstanding by age",
+                [
+                    (label, f"₹{value:,}", value / max(1, balance), color)
+                    for (label, _, _, color), value in zip(
+                        buckets, amounts, strict=True
+                    )
+                ],
             )
+            with st.expander("Add a claim"), st.form("claim", clear_on_submit=True):
+                ref = st.text_input("Claim reference")
+                scheme = st.selectbox("Payer", data.SCHEMES)
+                amount = st.number_input("Amount in rupees", 1, 100000000)
+                filed = st.date_input(
+                    "Filed on", data.now().date(), max_value=data.now().date()
+                )
+                if st.form_submit_button("Save claim"):
+                    try:
+                        data.claim(db, ref, scheme, amount, filed)
+                        st.rerun()
+                    except ValueError as exc:
+                        st.error(str(exc))
+            l, rcol = st.columns(2)
+            payer = l.selectbox("Payer filter", ["All payers", *data.SCHEMES])
+            age = rcol.selectbox(
+                "Age filter", ["All pending", "Over 45 days", "Up to 45 days"]
+            )
+            shown = [
+                r
+                for r in claims
+                if (payer == "All payers" or r["scheme"] == payer)
+                and (
+                    age == "All pending" or (r["days"] > 45) == (age == "Over 45 days")
+                )
+            ]
+            if not shown:
+                notice("No pending claims match these filters.")
+            for r in shown:
+                with st.container(border=True):
+                    st.markdown(f"**{r['scheme']}** · {r['ref']} · ₹{r['rupees']:,}")
+                    notice(
+                        f"{r['days']} days pending · Filed {r['filed']}"
+                        + (" · Follow up" if r["days"] > 45 else ""),
+                        r["days"] > 45,
+                    )
+                    if st.button("Mark settled", key="pay" + r["ref"]):
+                        data.close_item(db, "claim", r["ref"])
+                        st.rerun()
+        else:
+            st.info("Unlock staff access to view claims.")
+if "Lab Reports" in panels:
+    with panel("Lab Reports"):
+        heading(
+            "HemoScanQuantum / RAKSHA",
+            "Reports & alerts",
+            "Preliminary measurements only. Verify identity and source before linking.",
         )
-    bars("Passed by category", groups)
-    with st.expander("Inspect all cases"):
-        for expected, case, actual, ok in rows:
-            st.text(f"{'✓' if ok else '✗'} {case} → {actual} (expected {expected})")
+        reports = db.execute(
+            """SELECT r.*,p.name FROM diagnostic_reports r JOIN patients p ON p.id=r.patient_id ORDER BY r.id DESC LIMIT 100"""
+        ).fetchall()
+        visits = db.execute(data.QUEUE + " ORDER BY a.slot DESC").fetchall()
+        if not visits:
+            notice("Book a visit before importing a lab report.")
+        else:
+            options = {
+                v[
+                    "id"
+                ]: f"#{v['id']} · {v['name'].title()} · {v['dob']} · {v['slot'][:16]} · {v['doctor']}"
+                for v in visits
+            }
+            visit = st.selectbox(
+                "1   Select visit · Verify name, birth date and time",
+                list(options),
+                format_func=options.get,
+            )
+            row = next(v for v in visits if v["id"] == visit)
+            st.text(options[visit])
+            st.caption(
+                "2   Copy this code into HemoScan or RAKSHA → ClinicalOS handoff. Treat it as confidential."
+            )
+            st.code(
+                fhir.link_code(fhir.namespace(db), row), language=None, wrap_lines=True
+            )
+            with st.form(f"lab-{visit}", clear_on_submit=True):
+                upload = st.file_uploader(
+                    "3   DiagnosticReport, Flag, Observation or RAKSHA Bundle · JSON up to 64 KB",
+                    type="json",
+                    max_upload_size=1,
+                )
+                pasted = st.text_area("Or paste report JSON", max_chars=65536)
+                reader = st.text_input(
+                    "Actual interpreting practitioner, if reviewed", max_chars=100
+                )
+                verified = st.checkbox("I checked the source, patient and visit")
+                if st.form_submit_button("Link report", type="primary"):
+                    try:
+                        if (
+                            not verified
+                            or (upload and pasted)
+                            or (upload and upload.size > 65536)
+                        ):
+                            raise ValueError(
+                                "Verify the visit and submit one report up to 64 KB."
+                            )
+                        kind, ident = fhir.ingest(
+                            db,
+                            visit,
+                            upload.getvalue() if upload else pasted,
+                            reader,
+                            demo,
+                        )
+                        s.receipt = f"{kind} #{ident} linked to visit #{visit}"
+                        st.rerun()
+                    except ValueError as exc:
+                        st.error(str(exc))
+        if "receipt" in s:
+            st.success(s.pop("receipt"))
+        with st.expander("RAKSHA · Recent 100 events"):
+            for event in db.execute(
+                "SELECT * FROM neuro_events ORDER BY id DESC LIMIT 100"
+            ):
+                st.text(
+                    f"Visit #{event['visit_id']} · {event['created']} UTC · {event['ack_by'] or 'No acknowledgment'}"
+                )
+                st.json(json.loads(event["values_json"]))
+        st.markdown("#### Recent reports · Latest 100")
+        if not reports:
+            notice(
+                "No linked reports yet. Use a synthetic field for the demo."
+                if demo
+                else "No linked reports yet."
+            )
+        for r in reports:
+            with st.container(border=True):
+                st.text(
+                    f"Visit #{r['visit_id']} · {r['name'].title()} · {r['created']} UTC"
+                )
+                st.text(r["summary"])
+                m = json.loads(r["morphometry"])
+                tiles(
+                    ("Candidates", m["count"]),
+                    ("Diameter", f"{m['diameter']:.2f} µm"),
+                    ("Circularity", f"{m['circularity']:.3f}"),
+                    ("Pallor", f"{m['pallor']:.1%}"),
+                )
+                st.caption(f"Scale {m['scale']} µm/px · Preliminary · Export from Desk")
+if "Safety" in panels:
+    with panel("Safety"):
+        heading(
+            "Quality checks",
+            "Safety & accuracy",
+            "Synthetic tests only. These scores do not establish clinical accuracy.",
+        )
+        if st.button("Run 30 cases", type="primary") or "results" not in s:
+            s.results = evaluate()
+        rows, table = s.results
+        passed = sum(r[-1] for r in rows)
+        tiles(
+            ("Passed", f"{passed}/{len(rows)}"),
+            ("Failed", len(rows) - passed),
+            ("Score", f"{passed / len(rows):.1%}"),
+            ("Mode", "Offline"),
+        )
+        groups = []
+        for kind, name in [
+            ("booking", "Routine bookings"),
+            ("urgent", "Emergency routing"),
+            ("callback", "Staff callbacks"),
+            ("duplicate", "Duplicate requests"),
+        ]:
+            subset = [r[-1] for r in rows if r[0] == kind]
+            groups.append(
+                (
+                    name,
+                    f"{sum(subset)} / {len(subset)}",
+                    sum(subset) / len(subset),
+                    "#137e71" if all(subset) else "#c34337",
+                )
+            )
+        bars("Passed by category", groups)
+        with st.expander("Inspect all cases"):
+            for expected, case, actual, ok in rows:
+                st.text(f"{'✓' if ok else '✗'} {case} → {actual} (expected {expected})")
+
+if "Audit Log" in panels:
+    with panel("Audit Log"):
+        heading("Accountability", "Audit log", "Append-only events · IST · Latest 250")
+        rows = db.execute(
+            "SELECT ist,actor,role,event,record_id FROM audit_logs ORDER BY id DESC LIMIT 250"
+        ).fetchall()
+        st.dataframe(
+            [
+                dict(zip(["IST", "Account", "Role", "Action", "Record"], r))
+                for r in rows
+            ],
+            hide_index=True,
+        )
+if "Backups" in panels:
+    with panel("Backups"):
+        heading(
+            "Recovery",
+            "Encrypted snapshot",
+            "Contains all accounts and records. Keep your passphrase separately.",
+        )
+        with st.form("backup", clear_on_submit=True):
+            phrase = st.text_input("Recovery passphrase", type="password")
+            confirm = st.text_input("Repeat passphrase", type="password")
+            create = st.form_submit_button("Encrypt and prepare")
+        if create:
+            try:
+                if phrase != confirm:
+                    raise ValueError("Passphrases differ")
+                encrypted = backup.encrypt(db, s.ticket, phrase)
+                st.download_button(
+                    "Save encrypted backup",
+                    encrypted,
+                    "clinic.enc.json",
+                    "application/json",
+                )
+            except ValueError as exc:
+                st.error(str(exc))
+if "Research" in panels:
+    with panel("Research"):
+        heading(
+            "Controlled release",
+            "Research export",
+            "Pseudonymous data can still identify people. Obtain ethics approval and permission before use.",
+        )
+        key = os.getenv("RESEARCH_KEY", "")
+        if demo:
+            if "demo_key" not in s:
+                s.demo_key = uuid4().hex
+            key = s.demo_key
+        if len(key) < 32:
+            st.info("Set a project-specific RESEARCH_KEY in Secrets.")
+        else:
+
+            def release(conn, ticket, secret, index):
+                return research_export.build(conn, ticket, secret)[index]
+
+            for i, file in enumerate(["research_bundle.csv", "deidentified_fhir.json"]):
+
+                def fetch(i=i, local=db if demo else None, ticket=s.ticket, secret=key):
+                    from contextlib import closing
+
+                    if local is not None:
+                        return release(local, ticket, secret, i)
+                    with closing(data.configured()) as fresh:
+                        return release(fresh, ticket, secret, i)
+
+                st.download_button(
+                    file, fetch, file, "text/csv" if i == 0 else "application/fhir+json"
+                )
+if "Admin" in panels:
+    with panel("Admin"):
+        heading(
+            "Access control",
+            "Staff accounts",
+            "One login per staff member. Disable access when a team member leaves.",
+        )
+        with st.form("new", clear_on_submit=True):
+            new = st.text_input("New username", max_chars=40)
+            secret = st.text_input("New password", type="password", max_chars=256)
+            position = st.selectbox(
+                "Role", ["reception", "doctor", "lab_tech", "admin"]
+            )
+            if st.form_submit_button("Create account"):
+                try:
+                    with data.write(db):
+                        auth.add(db, new, secret, position)
+                    st.success("Created")
+                except (ValueError, sqlite3.IntegrityError):
+                    st.error("Check unique username and password length (12–256).")
+        for account in db.execute(
+            "SELECT username,role FROM staff_accounts WHERE active=1"
+        ):
+            if account[0] != s.ticket["name"] and st.button(
+                f"Disable {account[0]} · {account[1]}"
+            ):
+                with data.write(db):
+                    db.execute(
+                        "UPDATE staff_accounts SET active=0,revision=revision+1 WHERE username=?",
+                        (account[0],),
+                    )
+                    data.audit(db, "disabled", account[0])
+                st.rerun()
+        st.subheader("Verified restore")
+        st.warning(
+            "Restores to an isolated, unencrypted SQLite file. Use only on a protected device. Active data stays unchanged."
+        )
+        with st.form("restore", clear_on_submit=True):
+            blob = st.file_uploader("Encrypted backup", type="json", max_upload_size=34)
+            password = st.text_input("Backup passphrase", type="password")
+            restore = st.form_submit_button("Verify and restore to new file")
+        if restore and blob:
+            try:
+                result = backup.verify(db, s.ticket, blob.getvalue(), password)
+                st.download_button(
+                    "Download restored database",
+                    result,
+                    "restored.sqlite3",
+                    "application/octet-stream",
+                )
+            except ValueError as exc:
+                st.error(str(exc))

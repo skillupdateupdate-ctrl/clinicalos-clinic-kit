@@ -7,3 +7,4 @@ pytest>=8,<10
 libsql==0.1.11
 qrcode[pil]==8.2
 tzdata>=2025.1
+cryptography==50.0.0

@@ -1,50 +1,6 @@
-"""Server-side access and outbound link helpers."""
-
-import os
-import re
-import secrets
-import time
 from datetime import datetime
 from urllib.parse import quote, urlsplit
-
 from backend import database as data
-
-
-def settings():
-    pin = os.getenv("STAFF_PIN", "")
-    if not pin and not any(
-        k in os.environ
-        for k in (
-            "STAFF_PIN",
-            "CLINIC_TOKEN",
-            "CLINIC_DB",
-            "CLINIC_ID",
-            "TURSO_DATABASE_URL",
-            "TURSO_AUTH_TOKEN",
-        )
-    ):
-        return "1234", True
-    if not re.fullmatch("[0-9]{8,16}", pin):
-        raise ValueError("Configure STAFF_PIN with 8–16 random digits in Secrets.")
-    return pin, False
-
-
-def authenticate(db, pin, attempt, now=None):
-    now = int(time.time() if now is None else now)
-    with data.write(db):
-        failures, until = db.execute(
-            "SELECT failures,locked_until FROM clinic_meta"
-        ).fetchone()
-        if now < until:
-            return False
-        ok = secrets.compare_digest(pin.encode(), attempt.encode())
-        failures = 0 if ok else failures + 1
-        db.execute(
-            "UPDATE clinic_meta SET failures=?,locked_until=?",
-            (failures % 5, now + 300 if failures >= 5 else 0),
-        )
-        data.audit(db, "staff_login" if ok else "login_failed", "staff")
-        return ok
 
 
 def intake_url(url):

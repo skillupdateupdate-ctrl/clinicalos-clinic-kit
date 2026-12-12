@@ -1,6 +1,26 @@
-# ClinicalOS Clinic Kit v2.0
+# ClinicalOS Clinic Kit v2.5
 
 English and తెలుగు reception, booking, claims follow-up and preliminary HemoScan reports. Pilot with fictional records only. No paid API is required. Public intake cannot dispatch help. Keep a staffed phone fallback.
+
+## Start here · v2.5
+
+The old 1234 PIN has been retired. With neither an existing account nor bootstrap settings, setup stops safely. **For the public demo only**, put this single line in Streamlit → Settings → Secrets and save.
+
+~~~toml
+CLINICALOS_DEMO_MODE = "true"
+~~~
+
+Sign in as admin, doctor, reception or lab_tech with the shared **demo-only** example password `Fictional-Only-25`. Each browser session has its own disposable in-memory database. Demo mode ignores persistent settings. Never put real data into this deployment.
+
+| Workspace | Entry point on main | Guide |
+|---|---|---|
+| ClinicalOS | app.py | This file |
+| MedTech Hub | docs/index.html | [Pages setup](docs/README.md) |
+| Project RAKSHA | neuro-alert-raksha/app.py | [Runbook](neuro-alert-raksha/README.md) |
+| Sovereign Quantum Lab | sovereign-quantum-lab/app.py | [Runbook](sovereign-quantum-lab/README.md) |
+| HemoScan | separate app.py | [Independent repository](https://github.com/skillupdateupdate-ctrl/hemoscan-quantum-v1) |
+
+Each app has separate requirements. The single-project ZIPs omit sibling projects. Use the online repository for cross-project links. Choose Python 3.12. All deployments are research demonstrations.
 
 ## Three-minute Turso and Streamlit setup
 
@@ -15,19 +35,21 @@ Allow extra time for account creation, CLI installation and a cold rebuild. Keep
    turso db tokens create clinic-demo01
    ~~~
 
-2. **Minute 2** · Open [Streamlit My apps](https://share.streamlit.io/). For the existing ClinicalOS app choose **⋮ → Settings → Secrets**. For a new deployment select **Create app → GitHub → skillupdateupdate-ctrl/clinicalos-clinic-kit → main → app.py**, Python 3.12, Advanced settings → Secrets. Paste these as top-level TOML strings. Replace every placeholder, including the PIN. Use the app's own full HTTPS address, never the dashboard URL. For a new app omit CLINIC_PUBLIC_URL until its address is known.
+2. **Minute 2** · Open [Streamlit My apps](https://share.streamlit.io/). For the existing ClinicalOS app choose **⋮ → Settings → Secrets**. For a new deployment select **Create app → GitHub → skillupdateupdate-ctrl/clinicalos-clinic-kit → main → app.py**, Python 3.12, Advanced settings → Secrets. Paste these as top-level TOML strings. Replace every placeholder with private values. Use the app's own full HTTPS address, never the dashboard URL. For a new app omit CLINIC_PUBLIC_URL until its address is known.
 
    ~~~toml
    CLINIC_ID = "clinic-demo01"
    TURSO_DATABASE_URL = "libsql://REPLACE.turso.io"
    TURSO_AUTH_TOKEN = "REPLACE_WITH_DATABASE_TOKEN"
-   STAFF_PIN = "REPLACE_WITH_12_RANDOM_DIGITS"
+   CLINICALOS_DEMO_MODE = "false"
+   CLINICALOS_ADMIN_PASSWORD = "REPLACE_WITH_RANDOM_LONG_PASSWORD"
+   RESEARCH_KEY = "REPLACE_WITH_A_SEPARATE_RANDOM_RESEARCH_KEY"
    CLINIC_PUBLIC_URL = "https://REPLACE.streamlit.app"
    ~~~
 
-3. **Minute 3** · Save and reopen. Check the banner says **Turso**. Book a fictional appointment for tomorrow via the app address with `?view=intake`. Open `?view=staff` in another browser, enter the PIN and select tomorrow in Desk. Reload, sign in again and verify the same visit appears once. Reboot the app and repeat before relying on persistence. Test the downloaded QR from a second phone. Print only when it opens the public form. On Android turn off Chrome **Desktop site** for the phone layout.
+3. **Minute 3** · Save and reopen. Check the banner says **Turso**. Book a fictional appointment for tomorrow via the app address with `?view=intake`. Open `?view=staff` in another browser, sign in as admin with the bootstrap password and select tomorrow in Desk. Reload, sign in again and verify the same visit appears once. Reboot the app and repeat before relying on persistence. Test the downloaded QR from a second phone. Print only when it opens the public form. On Android turn off Chrome **Desktop site** for the phone layout.
 
-If the banner says Demo or SQLite, stop and check the top-level secret names. Wrong PIN five times locks staff access for five minutes across this clinic. A connected desk checks expiry on refresh. Lock before stepping away. A token error or clinic mismatch should stop access. Never work around an outage by clearing secrets. Restore the original credentials, verify recent bookings and reconcile paper requests before resuming. Monitor [free limits](https://turso.tech/pricing), especially reads while the desk refreshes. Hosted persistence requires network access. No automatic local replica, recovery guarantee or uptime SLA is included.
+If the banner says Demo or SQLite, stop and check the top-level secret names. Five failed passwords lock the individual account for five minutes. A connected desk checks expiry on refresh. Lock before stepping away. A token error or clinic mismatch should stop access. Never work around an outage by clearing secrets. Restore the original credentials, verify recent bookings and reconcile paper requests before resuming. Monitor [free limits](https://turso.tech/pricing), especially reads while the desk refreshes. Hosted persistence requires network access. No automatic local replica, recovery guarantee or uptime SLA is included.
 
 [Streamlit secrets](https://docs.streamlit.io/deploy/streamlit-community-cloud/deploy-your-app/secrets-management) · [Python driver](https://docs.turso.tech/sdk/python/quickstart) · [Pilot and international readiness](PILOT.md)
 
@@ -44,10 +66,21 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py --server.address 127.0.0.1
 ~~~
 
-- **Isolated demo** · With no clinic settings, open [localhost](http://localhost:8501), choose Staff sign-in and enter **1234**. Three visits tomorrow and three claims are fictional. Refresh resets the demo. Use one ClinicalOS tab for intake and sign-in. Different sessions do not share demo records.
-- **Persistent offline** · Set STAFF_PIN to 8–16 random digits in local Streamlit secrets or the environment and restart. Omit both Turso variables. Default storage is clinic.sqlite3. With CLINIC_ID set, each non-default slug has its own clinic-SLUG.sqlite3. CLINIC_DB can override with a protected absolute path. SQLite needs durable disk on a trusted host. Cloud local disk can disappear. A phone cannot reach a laptop's localhost. Use separately secured HTTPS hosting for QR access.
-- **Isolation** · Deploy one app and database per clinic with distinct PIN, token, stable ID and optional FHIR base. A clinic ID is a lowercase slug of at most 48 letters, digits, underscores or hyphens. It is checked against database metadata and never selected by patient input. Changing a slug can select another local file. No shared-table tenancy.
-- **Upgrade** · Stop writes, make and test a SQLite online backup with the SQLite backup API before first open. Retain the original CLINIC_DB path. Add STAFF_PIN even if using legacy CLINIC_TOKEN. First open adds the optional ABHA column, namespace and report tables transactionally. Verify counts and a known visit. On failure stop the app, restore the backup and previous source together. Switching to a new Turso database does not transfer local records or recover a cleared demo.
+- **Isolated demo** · Only when CLINICALOS_DEMO_MODE is set to the string true, open [localhost](http://localhost:8501), choose Staff sign-in and use a demo account below. Three visits tomorrow and three claims are fictional. Refresh resets the demo. Use one ClinicalOS tab for intake and sign-in. Different sessions do not share demo records.
+- **Persistent offline** · Set CLINICALOS_ADMIN_PASSWORD to a random 20+ character passphrase in local Streamlit secrets or the environment and restart. Omit both Turso variables. Default storage is clinic.sqlite3. With CLINIC_ID set, each non-default slug has its own clinic-SLUG.sqlite3. CLINIC_DB can override with a protected absolute path. SQLite needs durable disk on a trusted host. Cloud local disk can disappear. A phone cannot reach a laptop's localhost. Use separately secured HTTPS hosting for QR access.
+- **Isolation** · Deploy one app and database per clinic with distinct accounts, token, stable ID and optional FHIR base. A clinic ID is a lowercase slug of at most 48 letters, digits, underscores or hyphens. It is checked against database metadata and never selected by patient input. Changing a slug can select another local file. No shared-table tenancy.
+- **Upgrade** · Stop writes, make and test a SQLite online backup with the SQLite backup API before first open. Retain the original CLINIC_DB path. Set the initial admin password. Old STAFF_PIN is ignored. First open adds the optional ABHA column, namespace and report tables transactionally. Verify counts and a known visit. On failure stop the app, restore the backup and previous source together. Switching to a new Turso database does not transfer local records or recover a cleared demo.
+
+## Account and recovery runbook
+
+In persistent mode CLINICALOS_ADMIN_PASSWORD creates admin only in an empty accounts table. Remove it after verifying access, retain the password securely and use separate named accounts in Admin. Removing or changing the secret does not reset existing credentials. Never commit secrets. Use 12–256 character unique passwords. Each account has a random salt and PBKDF2-HMAC-SHA256 with 600,000 iterations. After five failures the account locks for five minutes. Staff sessions expire after 15 minutes. Use Lock desk before leaving. To replace compromised credentials create a new named account, verify access, disable the old account and rotate separate service keys.
+
+- Public users can access intake. Reception has scheduling, inquiry and WhatsApp actions. Lab technicians can link reports and alerts. Doctors and admins can view all workspaces, acknowledge alerts, export visit bundles, handle claims, inspect the audit log, download encrypted backups and export research data. Only admins create/disable accounts or stage a restore. Restrict access to doctors who are authorized for the full database.
+- Audit records show actor, role, event, IST and resource. Existing history is marked legacy. SQLite triggers block direct changes and deletion through ordinary connections. Database owners can remove triggers. This is not external tamper-proof storage. Export events indicate preparation, not confirmed download. Legacy REST bearer credentials are a separate machine identity. Keep the API off unless required and never issue this key to staff.
+- Backups → enter a separate recovery passphrase twice → download clinic.enc.json. Store the key separately. The encrypted snapshot includes password hashes, all app tables and prior audits. Fernet uses a fresh salt with PBKDF2-SHA256. Pilot limit 24 MB of raw logical data. Confirm the file can be restored on a private, isolated installation under the same clinic slug.
+- Admin → upload the encrypted file and enter its passphrase. The app checks authentication, rebuilds an isolated SQLite copy, checks all rows, relationships and integrity, and adds a restore event. Download restored.sqlite3 **only on a protected offline machine**. This file is plaintext. No live database is overwritten. Stop writers, retain a current backup, point CLINIC_DB at the verified new path with Turso variables unset and check accounts, appointment counts and audit history before cutover. For Turso import the file into a separate libSQL database with turso db create NEWNAME --from-file restored.sqlite3 and validate it before switching secrets. Reconcile changes after the snapshot, rotate credentials and retain the original database for rollback.
+- Lab Reports also accepts Project RAKSHA collection Bundles or individual Flag/Observation resources using its exact local codes, matching subject and visit and a 64 KB cap. Urgent flags appear first on Desk until a doctor/admin acknowledges them. Acknowledgment is not clinical resolution. Files are manually transferred and unsigned. Verify provenance and escalate directly. No live monitoring.
+- Research → download CSV or FHIR. Configure RESEARCH_KEY with at least 32 random characters per study. Keep it separate from the database. HMAC-SHA256 uses the clinic namespace and internal ID. Rows contain five-year age bands at visit, visit order and selected numerical measurements. Latest imported value per feature wins. No names, phone, ABHA, exact dates, free text, images or raw identifiers are exported. Longitudinal pseudonyms and rare features can still be identifying. Do not publish exports. Obtain institutional ethics review, appropriate consent and disclosure-risk review before research. These are local research representations, not ABDM submissions.
 
 ## Reception workflow
 
@@ -111,4 +144,4 @@ python evals/run_evals.py
 
 Read eval_report.md for all 30 synthetic cases. Adapter tests mock remote responses. No real credentials are needed. This benchmark cannot measure clinical sensitivity, Telugu coverage or reliability in real emergencies. Rules can overtrigger and miss paraphrases. The ten-minute callback is a staff target, dependent on valid contact details and staffing. The app does not call an ambulance, physician or patient. For emergencies in India call [112](https://112.gov.in/) immediately. Reference examples include [emergency symptoms](https://www.swast.nhs.uk/when-to-call-999) and [respiratory weakness](https://myasthenia.org/wp-content/uploads/Portals/0/Emergency%20Management%20for%20First%20Responders.pdf).
 
-Before using real records obtain clinical and privacy review, implement individual staff accounts, stronger session controls, access auditing, TLS, rate limits, encryption, retention and deletion controls, tested recovery and monitored escalation with a staffed fallback. SQLite and the shared staff PIN alone do not provide those protections.
+Before using real records obtain clinical and privacy review, implement MFA, stronger session controls, access auditing, TLS, rate limits, encryption, retention and deletion controls, tested recovery and monitored escalation with a staffed fallback. SQLite and the pilot account controls alone do not provide those protections.

@@ -321,3 +321,134 @@ def visit_bundle(db, ident):
         add(report)
     audit(db, "export", ident)
     return {"resourceType": "Bundle", "type": "collection", "entry": entries}
+
+
+NEURO = "urn:uuid:ae6d15e8-f337-48a6-9a8d-d14761a780c9"
+RANGES = {
+    "tier": (0, 2),
+    "fatigue": (0, 10),
+    "mrd-left": (0, 2),
+    "mrd-right": (0, 2),
+    "asymmetry": (0, 2),
+    "delta-left": (-2, 2),
+    "delta-right": (-2, 2),
+}
+
+
+def ingest(db, visit, raw, reader="", demo=False):
+    """Accept only the versioned RAKSHA and HemoScan subsets. No free text in alerts."""
+    from hashlib import sha256
+
+    if len(raw) > 65536:
+        raise ValueError("Use at most 64 KB")
+    try:
+        obj = json.loads(raw)
+        if obj["resourceType"] == "DiagnosticReport":
+            return "Report", import_report(db, visit, raw, reader, demo)
+        row = db.execute(QUEUE + " WHERE a.id=?", (visit,)).fetchone()
+        person, appointment = link_code(namespace(db), row).split("/")
+        if obj["resourceType"] == "Bundle":
+            if obj["type"] != "collection":
+                raise ValueError
+            resources = [e["resource"] for e in obj["entry"]]
+        else:
+            resources = [obj]
+        values = {}
+        flag = None
+        ids = []
+        for resource in resources:
+            ids.append(str(UUID(resource["id"])))
+            if resource["subject"] != {
+                "identifier": {
+                    "system": "urn:ietf:rfc:3986",
+                    "value": "urn:uuid:" + person,
+                }
+            } or resource["extension"] != [{"url": VISIT, "valueString": appointment}]:
+                raise ValueError
+            if resource["meta"]["tag"] != [
+                {"system": NEURO, "code": "demo" if demo else "field"}
+            ]:
+                raise ValueError
+            coding = resource["code"]["coding"]
+            if len(coding) != 1 or coding[0]["system"] != NEURO:
+                raise ValueError
+            key = coding[0]["code"]
+            if resource["resourceType"] == "Flag":
+                if flag is not None:
+                    raise ValueError
+                flag = (
+                    "respiratory-routine",
+                    "respiratory-review",
+                    "respiratory-urgent",
+                ).index(key)
+                if resource["status"] != ("active" if flag else "inactive"):
+                    raise ValueError
+            elif resource["resourceType"] == "Observation":
+                lo, hi = RANGES[key]
+                q = resource["valueQuantity"]
+                v = q["value"]
+                if (
+                    resource["status"] != "preliminary"
+                    or q["system"] != "http://unitsofmeasure.org"
+                    or q["code"] != "1"
+                    or key in values
+                    or type(v) not in (float, int)
+                    or not lo <= v <= hi
+                    or (key == "tier" and type(v) != int)
+                ):
+                    raise ValueError
+                values[key] = v
+            else:
+                raise ValueError
+        if (
+            not ids
+            or len(ids) != len(set(ids))
+            or (flag is not None and values.get("tier", flag) != flag)
+        ):
+            raise ValueError
+        if flag is not None:
+            values["tier"] = flag
+        source = sha256(
+            (appointment + ":" + ":".join(sorted(ids))).encode()
+        ).hexdigest()
+        payload = json.dumps(values, sort_keys=True)
+    except (
+        IndexError,
+        KeyError,
+        ValueError,
+        TypeError,
+        AttributeError,
+        RecursionError,
+        OverflowError,
+    ):
+        raise ValueError(
+            "Invalid file, visit code, units or demo mode. Check source."
+        ) from None
+    with write(db):
+        old = db.execute(
+            "SELECT id,values_json FROM neuro_events WHERE source=?", (source,)
+        ).fetchone()
+        if old:
+            if old[1] != payload:
+                raise ValueError("Conflicting alert")
+            audit(db, "neuro_retry", old[0])
+            return "Alert", old[0]
+        ident = db.execute(
+            "INSERT INTO neuro_events(visit_id,source,values_json,priority) VALUES(?,?,?,?)",
+            (visit, source, payload, values.get("tier", 1)),
+        ).lastrowid
+        audit(db, "neuro_import", ident)
+        return "Alert", ident
+
+
+def acknowledge(db, ticket, ident):
+    from backend.auth import authorize
+
+    if authorize(db, ticket) not in ("doctor", "admin"):
+        raise PermissionError
+    with write(db):
+        if db.execute(
+            "UPDATE neuro_events SET ack_by=?,ack_time=CURRENT_TIMESTAMP WHERE id=? AND ack_time IS NULL",
+            (ticket["name"], ident),
+        ).rowcount:
+            audit(db, "alert_acknowledged", ident)

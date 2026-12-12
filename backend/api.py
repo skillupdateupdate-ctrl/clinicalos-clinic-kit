@@ -18,6 +18,7 @@ def export(ident: int, authorization: str = Header("")):
     ):
         raise HTTPException(401)
     with closing(configured()) as db:
+        db.actor = ("export_service", "api")
         try:
             return JSONResponse(
                 bundle(db, ident),

@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
 
+from backend import auth
 from backend import database as d
 from backend import triage_agent as t
 from backend.api import app
@@ -153,6 +154,7 @@ def test_eval():
 
 
 def test_ui(monkeypatch):
+    monkeypatch.setenv("CLINICALOS_DEMO_MODE", "true")
     monkeypatch.delenv("CLINIC_TOKEN", raising=False)
     ui = AppTest.from_file(str(Path("app.py").resolve()), default_timeout=10).run()
     assert not ui.exception and not ui.tabs
@@ -171,7 +173,7 @@ def test_ui(monkeypatch):
     assert any("Booked" in r.value for r in ui.success)
     unlock(ui)
     assert (
-        len(ui.get("download_button")) == 4
+        len([x for x in ui.get("download_button") if x.label == "↓ FHIR R4"]) == 4
     )  # Three sample visits and the new booking
 
 
@@ -181,7 +183,7 @@ def test_locked(monkeypatch, tmp_path):
     ui = AppTest.from_file(str(Path("app.py").resolve())).run()
     assert not ui.exception and not ui.metric
     assert ui.error and not ui.tabs
-    monkeypatch.setenv("STAFF_PIN", "58492163")
+    monkeypatch.setenv("CLINICALOS_ADMIN_PASSWORD", "a-local-test-password")
     ui.query_params["view"] = "intake"
     ui.run()
     assert (
@@ -191,10 +193,11 @@ def test_locked(monkeypatch, tmp_path):
     )
     ui.query_params["view"] = "staff"
     ui.run()
-    ui.text_input[0].input("1234")
+    ui.text_input[0].input("admin")
+    ui.text_input[1].input("1234")
     ui.button[0].click().run()
     assert ui.error and not ui.tabs
-    unlock(ui, "58492163")
+    unlock(ui, "a-local-test-password")
     next(b for b in ui.button if b.label == "Lock desk").click().run()
     assert not ui.tabs and not ui.exception
 
@@ -227,16 +230,17 @@ def test_unfinished_booking(db):
 
 
 def test_demo_filters(monkeypatch):
+    monkeypatch.setenv("CLINICALOS_DEMO_MODE", "true")
     monkeypatch.delenv("CLINIC_TOKEN", raising=False)
     ui = AppTest.from_file(str(Path("app.py").resolve()), default_timeout=15).run()
     unlock(ui)
-    assert len(ui.get("download_button")) == 3
+    assert len([x for x in ui.get("download_button") if x.label == "↓ FHIR R4"]) == 3
     next(w for w in ui.selectbox if w.label == "Filter provider").set_value(
         "Dental"
     ).run()
-    assert len(ui.get("download_button")) == 1
+    assert len([x for x in ui.get("download_button") if x.label == "↓ FHIR R4"]) == 1
     next(w for w in ui.text_input if w.label == "Search visits").input("no match").run()
-    assert not ui.get("download_button")
+    assert not [x for x in ui.get("download_button") if x.label == "↓ FHIR R4"]
     next(w for w in ui.selectbox if w.label == "Age filter").set_value(
         "Over 45 days"
     ).run()
@@ -246,18 +250,14 @@ def test_demo_filters(monkeypatch):
     assert not ui.exception and not [w for w in ui.button if w.label == "Mark settled"]
 
 
-def unlock(ui, pin="1234"):
+def unlock(ui, password=auth.DEMO, role="admin"):
     ui.query_params["view"] = "staff"
     ui.run()
     assert not ui.tabs and not ui.exception
-    ui.text_input[0].input(pin)
+    ui.text_input[0].input(role)
+    ui.text_input[1].input(password)
     ui.button[0].click().run()
-    assert not ui.exception and [t.label for t in ui.tabs] == [
-        "Desk",
-        "Claims",
-        "Lab Reports",
-        "Safety",
-    ]
+    assert not ui.exception and tuple(t.label for t in ui.tabs) == auth.ROLES[role]
 
 
 def test_storage(tmp_path, monkeypatch):
@@ -306,12 +306,14 @@ def test_libsql(tmp_path, monkeypatch):
 def test_access(db):
     from urllib.parse import unquote
 
-    from backend.access import authenticate, intake_url, whatsapp
+    from backend.access import intake_url, whatsapp
+
+    auth.add(db, "tester", auth.DEMO, "admin")
 
     for i in range(5):
-        assert not authenticate(db, "1234", "wrong", 100)
-    assert not authenticate(db, "1234", "1234", 101)
-    assert authenticate(db, "1234", "1234", 401)
+        assert not auth.login(db, "tester", "wrong", 100)
+    assert not auth.login(db, "tester", auth.DEMO, 101)
+    assert auth.login(db, "tester", auth.DEMO, 401)
     assert (
         intake_url("https://clinic.example/app?view=staff&token=bad#foo")
         == "https://clinic.example/app?view=intake"
@@ -373,3 +375,114 @@ def test_abha_and_report(db, monkeypatch):
         assert r["subject"]["reference"] == entries[0]["fullUrl"]
         assert "https://healthid.abdm.gov.in" in json.dumps(entries[0])
         assert "DiagnosticReport" not in json.dumps(d.bundle(db, 2))
+
+
+@pytest.mark.parametrize("role", ["lab_tech", "reception", "doctor"])
+def test_roles(role, monkeypatch):
+    monkeypatch.setenv("CLINICALOS_DEMO_MODE", "true")
+    ui = AppTest.from_file(str(Path("app.py").resolve()), default_timeout=20)
+    unlock(ui, role=role)
+    if role != "doctor":
+        assert not ui.get("download_button")
+    if role == "reception":
+        assert not ui.get("file_uploader")
+
+
+def test_security(db, monkeypatch):
+    from backend import backup, research_export
+    import sqlite3
+
+    monkeypatch.delenv("CLINICALOS_DEMO_MODE", raising=False)
+    with pytest.raises(ValueError):
+        auth.bootstrap(db, True)
+    assert auth.encode(auth.DEMO) != auth.encode(auth.DEMO)
+    auth.add(db, "demo", auth.DEMO, "lab_tech")
+    user = auth.login(db, "demo", auth.DEMO)
+    assert auth.authorize(db, user, "Lab Reports") == "lab_tech"
+    with pytest.raises(PermissionError):
+        backup.encrypt(db, user, "recovery-password")
+    with pytest.raises(PermissionError):
+        research_export.build(db, user, "k" * 32)
+    with pytest.raises(PermissionError):
+        auth.authorize(db, user | dict(until=0))
+    db.execute("UPDATE staff_accounts SET active=0")
+    with pytest.raises(PermissionError):
+        auth.authorize(db, user)
+    for action in (
+        "DELETE FROM audit_logs",
+        "UPDATE audit_logs SET role='admin'",
+        "INSERT OR REPLACE INTO audit_logs(id,event,record_id) VALUES(1,'x','y')",
+    ):
+        with pytest.raises(sqlite3.IntegrityError):
+            db.execute(action)
+
+
+def test_roundtrip(db, tmp_path):
+    from backend import backup, fhir, research_export
+    from evals.run_evals import sample
+    import sqlite3
+
+    auth.add(db, "operator", auth.DEMO, "admin")
+    ticket = auth.login(db, "operator", auth.DEMO)
+    args1 = args()
+    args1[0] = "FictionalSurname"
+    d.book(db, *args1)
+    d.set_abha(db, 1, "12345678901234")
+    args1[4] += timedelta(days=1)
+    args1[-1] = "request2"
+    d.book(db, *args1)
+    fhir.ingest(db, 1, sample(db), demo=True)
+    pid, vid = fhir.link_code(
+        fhir.namespace(db), db.execute(d.QUEUE + " WHERE a.id=1").fetchone()
+    ).split("/")
+    obj = json.loads(Path("evals/alert.json").read_text())
+    for e in obj["entry"]:
+        e["resource"]["extension"][0]["valueString"] = vid
+        e["resource"]["subject"]["identifier"]["value"] = "urn:uuid:" + pid
+    raw = json.dumps(obj)
+    with pytest.raises(ValueError):
+        fhir.ingest(db, 2, raw, demo=True)
+    assert (
+        fhir.ingest(db, 1, raw, demo=True)
+        == fhir.ingest(db, 1, raw, demo=True)
+        == ("Alert", 1)
+    )
+    assert db.execute("SELECT priority FROM neuro_events").fetchone()[0] == 2
+    fhir.acknowledge(db, ticket, 1)
+    assert db.execute("SELECT ack_by FROM neuro_events").fetchone()[0] == "operator"
+    for e in obj["entry"][:2]:
+        fhir.ingest(db, 1, json.dumps(e["resource"]), demo=True)
+    csvtext, js = research_export.build(db, ticket, "k" * 32)
+    assert csvtext.splitlines()[1][:64] == csvtext.splitlines()[2][:64]
+    assert csvtext != research_export.build(db, ticket, "z" * 32)[0]
+    for bad in [
+        "fictionalsurname",
+        "9000000000",
+        "2000-01-01",
+        "12345678901234",
+        "operator",
+        pid,
+        vid,
+    ]:
+        assert bad not in (csvtext + js).lower()
+    phrase = "a-separate-long-key"
+    raw = backup.encrypt(db, ticket, phrase)
+    assert b"fictionalsurname" not in raw
+    for bad, pw in [(raw, "wrong-password-here"), (raw[:-5], phrase)]:
+        with pytest.raises(ValueError):
+            backup.verify(db, ticket, bad, pw)
+    restored = backup.verify(db, ticket, raw, phrase)
+    p = tmp_path / "restored"
+    p.write_bytes(restored)
+    with closing(sqlite3.connect(p)) as copy:
+        assert copy.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert copy.execute("SELECT count(*) FROM appointments").fetchone()[0] == 2
+        assert (
+            copy.execute("SELECT ack_by FROM neuro_events").fetchone()[0] == "operator"
+        )
+        assert (
+            copy.execute(
+                "SELECT actor FROM audit_logs WHERE event='lab_import'"
+            ).fetchone()[0]
+            == "operator"
+        )

@@ -1,0 +1,8 @@
+qiskit==2.6.3
+qiskit-aer==0.18.4
+scikit-learn==1.8.0
+numpy==2.3.5
+scipy==1.17.0
+rdkit==2026.9.3
+streamlit==1.68.0
+pytest==9.2.0

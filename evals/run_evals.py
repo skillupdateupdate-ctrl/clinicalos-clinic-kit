@@ -91,7 +91,7 @@ def sample(conn):
 def infrastructure():
     from contextlib import closing
 
-    from backend import access, fhir
+    from backend import auth, fhir
 
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "checks"
@@ -108,10 +108,11 @@ def infrastructure():
                 slot,
                 "test",
             )
-            if access.authenticate(conn, "1234", "wrong") or not access.authenticate(
-                conn, "1234", "1234"
+            auth.add(conn, "tester", auth.DEMO, "doctor")
+            if auth.login(conn, "tester", "wrong") or not auth.login(
+                conn, "tester", auth.DEMO
             ):
-                raise RuntimeError("PIN gate failed")
+                raise RuntimeError("Account gate failed")
             try:
                 db.set_abha(conn, 1, "bad")
             except ValueError:
@@ -127,7 +128,7 @@ def infrastructure():
             ] != "DiagnosticReport" or "01234567890123" not in json.dumps(entries[0]):
                 raise RuntimeError("Persistence or report link failed")
     return (
-        "Passed separately · Staff PIN, ABHA format, report linkage and SQLite reopen"
+        "Passed separately · Staff login, ABHA format, report linkage and SQLite reopen"
     )
 
 
@@ -137,7 +138,7 @@ if __name__ == "__main__":
     results, table = evaluate()
     print(table)
     report = (
-        "# ClinicalOS v2.0 · Offline benchmark\n\nSynthetic cases only. No estimate of clinical sensitivity.\n\n"
+        "# ClinicalOS v2.5 · Offline benchmark\n\nSynthetic cases only. No estimate of clinical sensitivity.\n\n"
         + checks
         + "\n\n"
         + table

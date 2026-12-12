@@ -87,10 +87,13 @@ def header(lab=False, status="Demo"):
     @media(pointer:coarse){input,textarea{font-size:17px!important}.stTabs [role=tab]{min-width:0!important;padding:5px!important}.stTabs [role=tab] p{white-space:normal!important}}
     @media(max-width:550px){.stTabs [role=tab] p{font-size:13px!important}.stTabs [role=tablist]{gap:2px!important}}
     @media(pointer:coarse) and (min-width:800px){.stTabs [role=tab] p,[data-testid=stWidgetLabel] p,button p,.subtle,.notice,.tile span{font-size:19px!important}.stButton button{min-height:58px}}
+    .stTabs [role=tablist]{overflow-x:auto;scrollbar-width:thin}
+    .stTabs [role=tab]{flex:1 0 auto;white-space:nowrap}
+    @media(max-width:760px){.stTabs [role=tablist]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:auto!important}.stTabs [role=tab]{width:100%;height:auto;min-height:46px}.stTabs [role=tab] p{white-space:normal!important}}
     </style>""".replace("ART", uri)
     )
     st.html(
-        f'<div class="mast"><div><div class="mode">● &nbsp;{clean(status)} &nbsp; / &nbsp; v2.0</div><b>{title}<span>{suffix}</span></b><br><small>{sub}</small></div></div>'
+        f'<div class="mast"><div><div class="mode">● &nbsp;{clean(status)} &nbsp; / &nbsp; v2.5</div><b>{title}<span>{suffix}</span></b><br><small>{sub}</small></div></div>'
     )
 
 

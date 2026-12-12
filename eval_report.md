@@ -1,8 +1,8 @@
-# ClinicalOS v2.0 · Offline benchmark
+# ClinicalOS v2.5 · Offline benchmark
 
 Synthetic cases only. No estimate of clinical sensitivity.
 
-Passed separately · Staff PIN, ABHA format, report linkage and SQLite reopen
+Passed separately · Staff login, ABHA format, report linkage and SQLite reopen
 
 | Category | Passed | Accuracy |
 |---|---:|---:|

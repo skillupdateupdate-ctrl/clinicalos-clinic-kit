@@ -110,6 +110,12 @@ class Remote:
 
 
 def migrate(db, clinic):
+    from backend.auth import schema
+
+    return schema(_base(db, clinic))
+
+
+def _base(db, clinic):
     db.execute("PRAGMA foreign_keys=ON")
     if db.execute("PRAGMA foreign_keys").fetchone()[0] != 1:
         raise RuntimeError("Foreign key enforcement unavailable")
@@ -142,9 +148,17 @@ def migrate(db, clinic):
     return db
 
 
+class Local(sqlite3.Connection):
+    pass
+
+
 def connect(path, clinic="default"):
     db = sqlite3.connect(
-        path, timeout=10, isolation_level=None, check_same_thread=path != ":memory:"
+        path,
+        factory=Local,
+        timeout=10,
+        isolation_level=None,
+        check_same_thread=path != ":memory:",
     )
     db.row_factory = sqlite3.Row
     try:
@@ -215,8 +229,10 @@ def write(db):
 
 
 def audit(db, event, ident):
+    user, role = getattr(db, "actor", ("public", "intake"))
     db.execute(
-        "INSERT INTO audit_logs(event,record_id) VALUES(?,?)", (event, str(ident))
+        "INSERT INTO audit_logs(event,record_id,actor,role,ist) VALUES(?,?,?,?,?)",
+        (event, str(ident), user, role, now().isoformat(timespec="seconds")),
     )
 
 
