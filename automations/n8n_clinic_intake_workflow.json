@@ -1,0 +1,160 @@
+{
+  "name": "ClinicalOS | Intake to owner",
+  "nodes": [
+    {
+      "id": "ce079cab-8956-4d89-a411-be59a37160cf",
+      "name": "Clinic intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "clinicalos-intake",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "e9b1ddbb-1812-4716-88cb-ab9adab0066e"
+    },
+    {
+      "id": "66090339-aa6d-4d32-a5e1-672d9c036cab",
+      "name": "Deduplicate",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.body.event_id }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "842fc7b8-7ebd-40b6-a0c3-5afb660f6ae3",
+      "name": "Append event",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Events",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "event_id": "={{ $json.body.event_id }}",
+            "kind": "={{ $json.body.kind }}",
+            "received": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "event_id",
+              "displayName": "event_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "kind",
+              "displayName": "kind",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "received",
+              "displayName": "received",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b0e47bf0-8451-4ab3-9d93-ef9211b34a6e",
+      "name": "Alert clinic owner",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        780,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "desk@example.invalid",
+        "toEmail": "owner@example.invalid",
+        "subject": "=ClinicalOS | {{ $json.kind }} | {{ $json.event_id }}",
+        "emailFormat": "text",
+        "text": "=Open the clinic desk to review {{ $json.event_id }}. Urgent events require immediate attention.",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Clinic intake": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate": {
+      "main": [
+        [
+          {
+            "node": "Append event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append event": {
+      "main": [
+        [
+          {
+            "node": "Alert clinic owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none"
+  }
+}

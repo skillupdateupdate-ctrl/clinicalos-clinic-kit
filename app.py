@@ -1,5 +1,3 @@
-import sys
-sys.path.insert(0, '.')
 import json
 import os
 import secrets
@@ -10,9 +8,9 @@ from uuid import uuid4
 import requests
 import streamlit as st
 
-import database as data 
-
-from run_evals import evaluate
+from backend import database as data
+from backend.triage_agent import REPLIES, route
+from evals.run_evals import evaluate
 
 st.set_page_config(
     page_title="ClinicalOS • Clinic Kit", page_icon="🩺", layout="centered"
