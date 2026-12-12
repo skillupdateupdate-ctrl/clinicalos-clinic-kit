@@ -159,6 +159,8 @@ def notify(kind, ident):
 
 
 def handle(message):
+    s.pop("chat", None)
+    s.pop("confirmed", None)
     with obs.signals.request() as trace:
         wait = obs.bucket.take(
             st.context.ip_address or s.setdefault("session", uuid4().hex)
@@ -682,7 +684,7 @@ if "Lab Reports" in panels:
             row = next(v for v in visits if v["id"] == visit)
             st.text(options[visit])
             st.caption(
-                "2   Copy this code into HemoScan or RAKSHA → ClinicalOS handoff. Treat it as confidential."
+                "2   Copy this code into HemoScan, Wound-Scan or RAKSHA → ClinicalOS handoff. Treat it as confidential."
             )
             st.code(spine.register(db, visit), language=None, wrap_lines=True)
             ui.slips(db, s.ticket, visit)
@@ -712,7 +714,7 @@ if "Lab Reports" in panels:
                             visit,
                             upload.getvalue() if upload else pasted,
                             reader,
-                            demo,
+                            demo or os.getenv("ALLOW_SYNTHETIC") == "true",
                         )
                         s.receipt = f"{kind} #{ident} linked to visit #{visit}"
                         st.rerun()

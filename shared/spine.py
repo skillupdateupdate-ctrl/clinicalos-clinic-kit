@@ -68,7 +68,7 @@ def once(db, key, body, action):
 
 def submit(db, ticket, code, obj, synthetic=False):
     auth.authorize(db, ticket, "Lab Reports")
-    if synthetic and os.getenv("ALLOW_SYNTHETIC") != "true":
+    if synthetic != (os.getenv("ALLOW_SYNTHETIC") == "true"):
         raise ValueError("Use a dedicated synthetic test database.")
     visit = resolve(db, code.strip())
     raw = json.dumps(obj, sort_keys=True, allow_nan=False)
@@ -77,7 +77,7 @@ def submit(db, ticket, code, obj, synthetic=False):
         db,
         key,
         [visit, obj, synthetic],
-        lambda: list(fhir.ingest(db, visit, raw, ticket["name"], synthetic)),
+        lambda: list(fhir.ingest(db, visit, raw, "", synthetic)),
     )
 
 
@@ -143,9 +143,11 @@ def bridge(callback):
     if os.getenv("CLINICALOS_SHARED") != "true":
         return
     with st.expander("ClinicalOS · authenticated connection"):
-        user = st.text_input("Staff username")
-        password = st.text_input("Staff password", type="password")
-        if st.button("Connect and submit", key="bridge"):
+        with st.form("bridge", clear_on_submit=True):
+            user = st.text_input("Staff username")
+            password = st.text_input("Staff password", type="password")
+            submit_now = st.form_submit_button("Connect and submit")
+        if submit_now:
             from contextlib import closing
 
             try:

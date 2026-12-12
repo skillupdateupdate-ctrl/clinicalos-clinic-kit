@@ -94,8 +94,11 @@ def slips(db, ticket, visit):
                 if st.button(
                     "Approve" if edited == line else "Edit & approve", key=f"approve{i}"
                 ):
-                    doc.approve(db, ticket, i, edited)
-                    st.rerun()
+                    try:
+                        doc.approve(db, ticket, i, edited)
+                        st.rerun()
+                    except ValueError as exc:
+                        st.error(str(exc))
         for day, area, colors in db.execute(
             "SELECT day,area,colors FROM wounds WHERE visit=? ORDER BY day", (visit,)
         ):

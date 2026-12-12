@@ -1,7 +1,9 @@
 const SITE_CONFIG = {
   clinicalOS: "https://clinicalos-clinic-kit-egylzzhvyaq6np7fee4jau.streamlit.app/",
-  hemoScan: "https://hemoscan-quantum-v1-euavmvc4foudv8pefhd4qs.streamlit.app/",
-  raksha: "", quantum: "", wound: "",
+  hemoScan: "https://clinicalos-vision-pilot.streamlit.app/",
+  raksha: "https://clinicalos-raksha-pilot.streamlit.app/",
+  quantum: "https://clinicalos-quantum-pilot.streamlit.app/",
+  wound: "https://clinicalos-wound-pilot.streamlit.app/",
   whatsapp: ""
 };
 const el = id => document.getElementById(id);

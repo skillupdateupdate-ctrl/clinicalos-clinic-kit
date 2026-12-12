@@ -226,3 +226,25 @@ def test_inbound(env, monkeypatch):
     assert len(nodes) == 6 and nodes[2]["parameters"]["url"].endswith(
         "/automation/intake"
     )
+
+
+def test_authenticated_hemoscan(env):
+    db, t, code = env
+    from types import SimpleNamespace
+
+    diagnostic = runpy.run_path("vision-suite/core/exchange.py")["diagnostic"]
+    result = SimpleNamespace(
+        cells=list(range(45)),
+        overlay=memoryview(b"synthetic"),
+        medians={"diameter_um": 7.5, "circularity": 0.88, "pallor_ratio": 0.33},
+        scale=0.14,
+        flag="Normocytic",
+    )
+    obj = diagnostic(result, code, True, b"test")
+    for _ in range(2):
+        assert spine.submit(db, t, code, obj, True) == ["Report", 1]
+    assert (
+        db.execute("select interpreter from diagnostic_reports").fetchone()[0] is None
+    )
+    with pytest.raises(ValueError):
+        spine.submit(db, t, code, obj, False)

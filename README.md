@@ -147,3 +147,11 @@ python evals/run_evals.py
 Read eval_report.md for all 30 synthetic cases. Adapter tests mock remote responses. No real credentials are needed. This benchmark cannot measure clinical sensitivity, Telugu coverage or reliability in real emergencies. Rules can overtrigger and miss paraphrases. The ten-minute callback is a staff target, dependent on valid contact details and staffing. The app does not call an ambulance, physician or patient. For emergencies in India call [112](https://112.gov.in/) immediately. Reference examples include [emergency symptoms](https://www.swast.nhs.uk/when-to-call-999) and [respiratory weakness](https://myasthenia.org/wp-content/uploads/Portals/0/Emergency%20Management%20for%20First%20Responders.pdf).
 
 Before using real records obtain clinical and privacy review, implement MFA, stronger session controls, access auditing, TLS, rate limits, encryption, retention and deletion controls, tested recovery and monitored escalation with a staffed fallback. SQLite and the pilot account controls alone do not provide those protections.
+
+## Synthetic pilot links
+
+[Hub](https://skillupdateupdate-ctrl.github.io/clinicalos-clinic-kit/) · [ClinicalOS](https://clinicalos-clinic-kit-egylzzhvyaq6np7fee4jau.streamlit.app/) · [HemoScan](https://clinicalos-vision-pilot.streamlit.app/) · [RAKSHA](https://clinicalos-raksha-pilot.streamlit.app/) · [Wound-Scan](https://clinicalos-wound-pilot.streamlit.app/) · [Quantum Lab](https://clinicalos-quantum-pilot.streamlit.app/)
+
+Only fictional records. Do not upload personal images or medical information. The shared pilot uses ALLOW_SYNTHETIC=true. It accepts demo-coded cross-module entries only. Public intake persists. Never post a visit code. The hosted apps are demonstrators. There is no staffed clinical service.
+
+[Download the combined source ZIP](https://github.com/skillupdateupdate-ctrl/clinicalos-clinic-kit/archive/refs/heads/main.zip). On Android choose Download, then Files → Downloads → Extract. Preserve the shared directory. For local end-to-end tests also install python -m pip install -r wound-scan/requirements.txt before running pytest from the root.
