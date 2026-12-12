@@ -1,0 +1,9 @@
+streamlit==1.68.0
+opencv-python-headless==5.1.0.95
+numpy==2.3.5
+Pillow==13.0.0
+fpdf2==2.9.0
+pytest==9.2.0
+
+libsql==0.1.11
+tzdata>=2025.1

@@ -1,4 +1,4 @@
-# ClinicalOS Clinic Kit v2.5
+# ClinicalOS Clinic Kit v3.0
 
 Use Python 3.12. Run from the repository root.
 
@@ -19,3 +19,5 @@ The benchmark overwrites eval_report.md in the project root. For the optional RE
 
 - Recheck roles at protected operations. Keep demo opt-in, clinical storage isolated, backup staging non-destructive and research fields allowlisted.
 - Run each sibling app from its own directory and environment. Do not combine app dependency files.
+
+Use EMPIRE_BRAIN.md for directory-specific commands and deployment. Root integration checks require wound-scan/requirements.txt as well. Keep shared/spine.py the only cross-module writer. Review changes to schema and backup tables together. Protect clinical approvals and keep synthetic and field data separate. Never alter expected labels to make benchmarks pass. Test offline and report degraded results honestly.

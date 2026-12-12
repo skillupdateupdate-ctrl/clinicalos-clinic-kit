@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from io import BytesIO
 from uuid import uuid4
 
+from shared import spine, ui, sovereign_router, observability as obs
 import qrcode
 import requests
 import streamlit as st
@@ -49,7 +50,7 @@ if demo:
     db = s.demo_db
 else:
     try:
-        db = data.configured()
+        db = spine.connect()
     except (ValueError, RuntimeError, sqlite3.Error):
         st.error(
             "Storage unavailable. Check clinic ID, database credentials and connection. Contact reception directly. Emergency in India? Call 112."
@@ -76,6 +77,10 @@ header(
 )
 if demo:
     st.caption("Demo · Fictional data only · Refresh resets this session · IST")
+if not demo and os.getenv("ALLOW_SYNTHETIC") == "true":
+    st.warning(
+        "Persistent pilot · Fictional data only. Entries are saved. Do not submit patient information."
+    )
 if staff:
     try:
         role = auth.authorize(db, s.get("ticket"))
@@ -154,8 +159,28 @@ def notify(kind, ident):
 
 
 def handle(message):
-    provider = "offline" if demo else os.getenv("AI_PROVIDER", "offline")
-    kind = route(message, provider)
+    with obs.signals.request() as trace:
+        wait = obs.bucket.take(
+            st.context.ip_address or s.setdefault("session", uuid4().hex)
+        )
+        if wait:
+            trace["status"] = "limited"
+            if route(message) == "urgent":
+                urgent_box.error(REPLIES["urgent"])
+            st.warning(
+                f"Not submitted. Retry after {wait}s. For an emergency call 112 now."
+            )
+            return
+        try:
+            kind = sovereign_router.route(db, message, demo=demo)
+        except ValueError as exc:
+            trace["status"] = "blocked"
+            st.warning(str(exc))
+            return
+        deliver(message, kind, trace)
+
+
+def deliver(message, kind, trace):
     s.chat = (message, kind)
     s.pop("confirmed", None)
     s.request_id = uuid4().hex
@@ -167,6 +192,7 @@ def handle(message):
             ident = data.inquiry(db, kind, s.mobile, message, s.request_id)
             notify("request" if kind == "booking" else kind, ident)
         except sqlite3.Error:
+            trace["status"] = "error"
             st.error("Desk unavailable. Contact the clinic directly.")
 
 
@@ -181,7 +207,10 @@ if not staff:
         "Emergency? Call 112 now. అత్యవసరమైతే వెంటనే 112కు కాల్ చేయండి. This form cannot dispatch help.",
         True,
     )
-    if not demo and os.getenv("AI_PROVIDER", "offline") != "offline":
+    if not demo and (
+        os.getenv("AI_PROVIDER", "offline") != "offline"
+        or os.getenv("ROUTE_FAST_INTAKE")
+    ):
         st.warning("Messages go to a configured AI service. Omit identifying details.")
     left, right = st.columns([1.25, 1], gap="medium")
     with left, st.container(key="contact"):
@@ -260,6 +289,10 @@ if not staff:
             with st.container(border=True):
                 st.markdown("#### Schedule a visit")
                 name = st.text_input("Patient name · రోగి పేరు", max_chars=90)
+                relation = st.selectbox(
+                    "Relationship to caregiver · బంధం",
+                    ["self", "parent", "child", "spouse"],
+                )
                 dob = st.date_input(
                     "Date of birth · పుట్టిన తేదీ",
                     None,
@@ -309,7 +342,14 @@ if not staff:
                         if dob is None:
                             raise ValueError("Enter the patient's date of birth.")
                         ident = data.book(
-                            db, name, s.mobile, dob, doctor, slot, s.request_id
+                            db,
+                            name,
+                            s.mobile,
+                            dob,
+                            doctor,
+                            slot,
+                            s.request_id,
+                            relation,
                         )
                         s.confirmed = f"Booked · ఖరారైంది · #{ident} · {doctor} · {slot:%d %b %Y, %I:%M %p} IST"
                         notify("booking", ident)
@@ -361,7 +401,7 @@ def download(ident, local, expires, ticket, tenant):
         return json.dumps(data.bundle(local, ident), indent=2)
     from contextlib import closing
 
-    with closing(data.configured()) as conn:
+    with closing(spine.connect()) as conn:
         auth.authorize(conn, ticket, "Lab Reports")
         if str(fhir.namespace(conn)) != tenant:
             raise PermissionError("Clinic changed")
@@ -378,7 +418,7 @@ def queue():
     else:
         from contextlib import closing
 
-        with closing(data.configured()) as conn:
+        with closing(spine.connect()) as conn:
             if str(fhir.namespace(conn)) != s.tenant:
                 st.rerun()
             render_queue(conn)
@@ -533,10 +573,12 @@ if "Desk" in panels:
     with panel("Desk"):
         if staff:
             queue()
+            ui.household(db, s.ticket)
         else:
             st.info("Unlock staff access to view appointments and alerts.")
 if "Claims" in panels:
     with panel("Claims"):
+        ui.readiness(db)
         if staff:
             heading(
                 "Insurance & TPA",
@@ -642,9 +684,8 @@ if "Lab Reports" in panels:
             st.caption(
                 "2   Copy this code into HemoScan or RAKSHA → ClinicalOS handoff. Treat it as confidential."
             )
-            st.code(
-                fhir.link_code(fhir.namespace(db), row), language=None, wrap_lines=True
-            )
+            st.code(spine.register(db, visit), language=None, wrap_lines=True)
+            ui.slips(db, s.ticket, visit)
             with st.form(f"lab-{visit}", clear_on_submit=True):
                 upload = st.file_uploader(
                     "3   DiagnosticReport, Flag, Observation or RAKSHA Bundle · JSON up to 64 KB",
@@ -809,7 +850,7 @@ if "Research" in panels:
 
                     if local is not None:
                         return release(local, ticket, secret, i)
-                    with closing(data.configured()) as fresh:
+                    with closing(spine.connect()) as fresh:
                         return release(fresh, ticket, secret, i)
 
                 st.download_button(
@@ -817,6 +858,8 @@ if "Research" in panels:
                 )
 if "Admin" in panels:
     with panel("Admin"):
+        ui.health(s.ticket)
+        ui.settings(db, s.ticket)
         heading(
             "Access control",
             "Staff accounts",

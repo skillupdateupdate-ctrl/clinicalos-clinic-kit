@@ -1,18 +1,23 @@
 const SITE_CONFIG = {
-  clinicalOS: "https://fee4jau.streamlit.app",
-  hemoScan: "https://efhd4qs.streamlit.app",
-  whatsapp: "", // International business number, digits only. Empty opens recipient selection.
+  clinicalOS: "https://clinicalos-clinic-kit-egylzzhvyaq6np7fee4jau.streamlit.app/",
+  hemoScan: "https://hemoscan-quantum-v1-euavmvc4foudv8pefhd4qs.streamlit.app/",
+  raksha: "", quantum: "", wound: "",
+  whatsapp: ""
 };
-
 const el = id => document.getElementById(id);
-el("clinic").href = SITE_CONFIG.clinicalOS;
-el("hemo").href = SITE_CONFIG.hemoScan;
+const repo="https://github.com/skillupdateupdate-ctrl/clinicalos-clinic-kit/tree/main/";
+for (const [id,key,name,path] of [
+ ["clinic","clinicalOS","ClinicalOS",""],["hemo","hemoScan","HemoScanQuantum","vision-suite"],
+ ["raksha","raksha","RAKSHA","neuro-alert-raksha"],["wound","wound","Wound-Scan","wound-scan"],["quantum","quantum","Quantum Lab","sovereign-quantum-lab"]]){
+ const url=SITE_CONFIG[key];
+ el(id).href=url||repo+path;
+ el(id).textContent=name+(url?" demo ↗":" source ↗");
+}
 const steps = [
- ["Intake","QR / WhatsApp","Scan a public form. Reception can open a confirmation draft after verifying consent. No automatic messages."],
- ["ClinicalOS","Clinic spine · v2.5","One database per clinic. Staff select the appointment and copy a pseudonymous patient and visit code."],
- ["HemoScan","Microscopy · v1.2","A preliminary DiagnosticReport carries five measurements back to the visit. A qualified reader must verify the field."],
- ["Neuro-Alert","RAKSHA · Coming in Module 3","The prototype exports Flag and Observation files to the same desk. There is no live overnight monitoring or automatic dispatch."],
- ["Research","Quantum Lab · local simulation","A separate approved export removes direct identifiers. Pseudonyms are still sensitive. The classifier benchmark uses artificial outcomes."]
+ ["Intake","01 / English + తెలుగు","Patients use the intake QR. Reception links family visits, confirms bookings and reviews overdue claims. WhatsApp drafts require a human sender."],
+ ["Data spine","02 / SQLite or Turso","One database per clinic connects RAKSHA flags, HemoScan reports and Wound-Scan observations by visit. Copy a FHIR R4 file when offline."],
+ ["Doctor review","03 / Human approval","A doctor must approve extracted slip values. India ABDM and GCC NPHIES / NABIDH checklist modes are mapping previews. Regional certification remains pending."],
+ ["Research","04 / Controlled export","Authorized staff prepare pseudonymous data. Quantum Lab compares five models on synthetic outcomes. No automatic training on clinic records."]
 ];
 function selectStep(i){
  const [title,status,body]=steps[i];

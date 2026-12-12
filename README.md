@@ -1,8 +1,9 @@
-# ClinicalOS Clinic Kit v2.5
+# ClinicalOS Clinic Kit v3.0
 
+See [the master handoff](EMPIRE_BRAIN.md) for all five apps, shared storage, pilot limitations, verification and [inbound automation](automations/README_VOICE.md).
 English and తెలుగు reception, booking, claims follow-up and preliminary HemoScan reports. Pilot with fictional records only. No paid API is required. Public intake cannot dispatch help. Keep a staffed phone fallback.
 
-## Start here · v2.5
+## Start here · v3.0
 
 The old 1234 PIN has been retired. With neither an existing account nor bootstrap settings, setup stops safely. **For the public demo only**, put this single line in Streamlit → Settings → Secrets and save.
 
@@ -18,7 +19,8 @@ Sign in as admin, doctor, reception or lab_tech with the shared **demo-only** ex
 | MedTech Hub | docs/index.html | [Pages setup](docs/README.md) |
 | Project RAKSHA | neuro-alert-raksha/app.py | [Runbook](neuro-alert-raksha/README.md) |
 | Sovereign Quantum Lab | sovereign-quantum-lab/app.py | [Runbook](sovereign-quantum-lab/README.md) |
-| HemoScan | separate app.py | [Independent repository](https://github.com/skillupdateupdate-ctrl/hemoscan-quantum-v1) |
+| HemoScan | vision-suite/app.py | [Quality controls](vision-suite/README.md) |
+| Wound-Scan | wound-scan/app.py | [Limits](wound-scan/README.md) |
 
 Each app has separate requirements. The single-project ZIPs omit sibling projects. Use the online repository for cross-project links. Choose Python 3.12. All deployments are research demonstrations.
 
@@ -122,7 +124,7 @@ Recognized red flags bypass the model. Other messages may be sent in full to the
 
 ### Optional n8n owner email
 
-Import automations/n8n_clinic_intake_workflow.json via **Import from File**. The template uses email as the owner alert channel.
+Import automations/legacy_owner_alert.json via **Import from File**. The template uses email as the owner alert channel.
 
 1. In the webhook select a Header Auth credential with name X-Clinic-Key and a fresh secret. Use a different secret from CLINIC_TOKEN.
 2. Create a Google Sheet with tab Events and header cells event_id, kind, received. Connect Sheets OAuth, replace REPLACE_SHEET_ID and verify column mapping.

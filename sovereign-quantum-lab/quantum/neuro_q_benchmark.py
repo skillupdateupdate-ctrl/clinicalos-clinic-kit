@@ -15,8 +15,16 @@ from core.data_ingestor import cohort
 from quantum.runtime import remote, hardware_kernel
 
 
-def kernel(x):
-    fmap = zz_feature_map(4, reps=2, entanglement="linear")
+def kernel(x, kind="ZZ"):
+    from qiskit.circuit.library import z_feature_map, pauli_feature_map
+
+    fmap = {
+        "ZZ": lambda: zz_feature_map(4, reps=2, entanglement="linear"),
+        "Z": lambda: z_feature_map(4, reps=2),
+        "Pauli": lambda: pauli_feature_map(
+            4, reps=2, entanglement="linear", paulis=["Z", "XX"]
+        ),
+    }[kind]()
     if remote():
         return hardware_kernel([fmap.assign_parameters(v) for v in x])
     sim = AerSimulator(method="statevector", max_parallel_threads=1)
@@ -59,3 +67,74 @@ def benchmark(seed=25):
             )
         )
     return rows
+
+
+def cross_validate(seed=25):
+    from scipy.special import ndtr
+    from sklearn.model_selection import StratifiedKFold
+    from sklearn.preprocessing import StandardScaler
+
+    if remote():
+        raise ValueError("Cross-validation is simulation-only")
+    x, y = cohort(96, seed)
+    folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
+    rows = []
+    for kind in ("Logistic", "Forest", "ZZ", "Z", "Pauli"):
+        started = time.perf_counter()
+        scores = []
+        for train, test in folds.split(x, y):
+            z = StandardScaler().fit(x[train]).transform(x)
+            if kind in ("Logistic", "Forest"):
+                u, v = z[train], z[test]
+                clf = (
+                    LogisticRegression()
+                    if kind == "Logistic"
+                    else RandomForestClassifier(
+                        n_estimators=100, random_state=seed, n_jobs=1
+                    )
+                )
+            else:
+                mat = kernel(np.pi * ndtr(z), kind)
+                u, v = mat[np.ix_(train, train)], mat[np.ix_(test, train)]
+                clf = SVC(kernel="precomputed")
+            pred = clf.fit(u, y[train]).predict(v)
+            scores.append(
+                [
+                    accuracy_score(y[test], pred),
+                    f1_score(y[test], pred, zero_division=0),
+                ]
+            )
+        a, f = np.asarray(scores).T
+        rows.append(
+            dict(
+                model=kind,
+                accuracy=round(float(a.mean()), 4),
+                sd=round(float(a.std(ddof=1)), 4),
+                f1=round(float(f.mean()), 4),
+                seconds=round(time.perf_counter() - started, 3),
+            )
+        )
+    return rows
+
+
+if __name__ == "__main__":
+    from pathlib import Path
+
+    rows = cross_validate()
+    text = "\n".join(
+        [
+            "# NEURO-Q · five stratified folds",
+            "",
+            "96 synthetic examples, seed 25. Accuracy and F1 are fold means. SD is sample SD across folds. Time includes fitting, simulation and scoring.",
+            "",
+            "| Model | Accuracy | SD | F1 | Seconds |",
+            "|---|---:|---:|---:|---:|",
+            *["| " + " | ".join(map(str, r.values())) + " |" for r in rows],
+            "",
+            "Historical seed-25 holdout (24 examples): " + str(benchmark()),
+            "",
+            "A single error moves holdout accuracy by 4.17 points. The response combines two linear terms, a weaker interaction and noise. Local phase wrapping and pair interactions can reduce similarity between neighbours. This comparison cannot identify the sole cause of the original gap. Train-only standardization precedes the normal CDF times pi for all angles. Classical models use the same standardized inputs and splits. No hyperparameter search or external validation. Exact simulated fidelities omit hardware noise. Pairwise kernels scale quadratically, state storage exponentially in qubits. Prefer simpler models when scores are comparable. No evidence of quantum advantage.",
+        ]
+    )
+    Path("benchmark.md").write_text(text)
+    print(text)

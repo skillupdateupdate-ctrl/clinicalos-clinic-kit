@@ -58,3 +58,14 @@ def test_dashboard():
     assert not ui.exception
     ui.button[1].click().run()
     assert not ui.exception
+
+
+def test_folds_and_library():
+    from quantum.neuro_q_benchmark import cross_validate
+    from quantum.ayush_vqe_demo import catalogue
+
+    rows = cross_validate()
+    assert len(rows) == 5 and all(
+        0 <= r["accuracy"] <= 1 and 0 <= r["f1"] <= 1 for r in rows
+    )
+    assert len(catalogue()) == 10 and all(x["MW"] > 100 for x in catalogue())

@@ -1,3 +1,11 @@
+import sys
+from pathlib import Path
+
+sys.path[:0] = [
+    str(Path(__file__).resolve().parent),
+    str(Path(__file__).resolve().parents[1]),
+]
+from shared import spine
 from uuid import uuid4
 import json, sys
 from pathlib import Path
@@ -150,6 +158,31 @@ with send:
     if code:
         try:
             payload = bundle(code, metrics, mode == "Demo", st.session_state.episode)
+            from backend.database import now
+
+            day = st.date_input(
+                "Observation date (IST)", value=now().date(), max_value=now().date()
+            )
+            pulse = st.number_input("Resting pulse · bpm", 30, 240, value=None)
+            st.caption(
+                "One baseline entry/day. After five prior days, unusual changes trigger high-priority desk review. Experimental only. No automatic dispatch."
+            )
+
+            def send(db, t):
+                if pulse is not None and spo is not None and "mrd-left" in metrics:
+                    status = spine.longitudinal(
+                        db, t, code, day, metrics, pulse, spo, bundle, mode == "Demo"
+                    )
+                    if status["drift"]:
+                        st.warning(
+                            "High-priority desk review · " + ", ".join(status["drift"])
+                        )
+                    st.write(status)
+                else:
+                    st.write(spine.submit(db, t, code, payload, mode == "Demo"))
+                st.success("Desk handoff recorded")
+
+            spine.bridge(send)
             st.download_button(
                 "Download Flag + Observations",
                 json.dumps(payload, indent=2),

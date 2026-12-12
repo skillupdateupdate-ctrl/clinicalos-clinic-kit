@@ -1,5 +1,5 @@
 {
-  "name": "ClinicalOS | Intake to owner",
+  "name": "ClinicalOS v3 · inbound requests and daily summary",
   "nodes": [
     {
       "id": "ce079cab-8956-4d89-a411-be59a37160cf",
@@ -12,9 +12,9 @@
       ],
       "parameters": {
         "httpMethod": "POST",
-        "path": "clinicalos-intake",
+        "path": "clinic-inbound-v3",
         "authentication": "headerAuth",
-        "responseMode": "onReceived",
+        "responseMode": "lastNode",
         "options": {}
       },
       "webhookId": "e9b1ddbb-1812-4716-88cb-ab9adab0066e"
@@ -29,71 +29,67 @@
         0
       ],
       "parameters": {
-        "operation": "removeItemsSeenInPreviousExecutions",
-        "logic": "removeItemsWithAlreadySeenKeyValues",
-        "dedupeValue": "={{ $json.body.event_id }}",
+        "operation": "removeDuplicateInputItems",
+        "compare": "selectedFields",
+        "fieldsToCompare": "body.event_id",
         "options": {}
       }
     },
     {
-      "id": "842fc7b8-7ebd-40b6-a0c3-5afb660f6ae3",
-      "name": "Append event",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.6,
+      "id": "bf447f3f-d924-44f1-af98-b2618338f284",
+      "name": "ClinicalOS · atomic intake",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        520,
+        540,
         0
       ],
       "parameters": {
-        "operation": "append",
-        "documentId": {
-          "__rl": true,
-          "value": "REPLACE_SHEET_ID",
-          "mode": "id"
-        },
-        "sheetName": {
-          "__rl": true,
-          "value": "Events",
-          "mode": "name"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "event_id": "={{ $json.body.event_id }}",
-            "kind": "={{ $json.body.kind }}",
-            "received": "={{ $now.toISO() }}"
-          },
-          "matchingColumns": [],
-          "schema": [
+        "method": "POST",
+        "url": "https://REPLACE_CLINIC_HOST/automation/intake",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      }
+    },
+    {
+      "id": "fadfdc8e-8e4d-494a-80cc-3d69bc4998cd",
+      "name": "Daily 18 IST",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        280
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
             {
-              "id": "event_id",
-              "displayName": "event_id",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "kind",
-              "displayName": "kind",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "received",
-              "displayName": "received",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
+              "field": "days",
+              "triggerAtHour": 18,
+              "triggerAtMinute": 0
             }
           ]
-        },
+        }
+      }
+    },
+    {
+      "id": "dfa58ec2-c724-435c-99ca-ce5906c9fe7e",
+      "name": "Daily totals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        280
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://REPLACE_CLINIC_HOST/automation/summary",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "options": {}
       }
     },
@@ -103,15 +99,15 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        780,
-        0
+        540,
+        280
       ],
       "parameters": {
-        "fromEmail": "desk@example.invalid",
+        "fromEmail": "clinic@example.invalid",
         "toEmail": "owner@example.invalid",
-        "subject": "=ClinicalOS | {{ $json.kind }} | {{ $json.event_id }}",
+        "subject": "Desk summary · last 24 hours",
         "emailFormat": "text",
-        "text": "=Open the clinic desk to review {{ $json.event_id }}. Urgent events require immediate attention.",
+        "text": "=Inquiries {{$json.inquiries}} · Bookings {{$json.bookings}} · Urgent still open {{$json.open_urgent}}",
         "options": {}
       }
     }
@@ -132,14 +128,25 @@
       "main": [
         [
           {
-            "node": "Append event",
+            "node": "ClinicalOS · atomic intake",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Append event": {
+    "Daily 18 IST": {
+      "main": [
+        [
+          {
+            "node": "Daily totals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily totals": {
       "main": [
         [
           {
@@ -154,7 +161,9 @@
   "active": false,
   "settings": {
     "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
     "saveDataSuccessExecution": "none",
-    "saveDataErrorExecution": "none"
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
   }
 }

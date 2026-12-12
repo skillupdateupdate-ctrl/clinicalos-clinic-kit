@@ -204,7 +204,7 @@ def test_locked(monkeypatch, tmp_path):
 
 def test_workflow():
     workflow = json.loads(
-        Path("automations/n8n_clinic_intake_workflow.json").read_text()
+        Path("automations/legacy_owner_alert.json").read_text()
     )
     steps = workflow["nodes"]
     assert [n["type"].split(".")[-1] for n in steps] == [

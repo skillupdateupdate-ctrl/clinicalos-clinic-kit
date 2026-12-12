@@ -16,8 +16,8 @@
 <div><div class="eyebrow"><i></i>Sovereign MedTech Hub</div>
 <h1>Clinic infrastructure.<br><em>Under your control.</em></h1>
 <p class="lead">From the first missed call to a linked lab report. Explore a local-first workflow for independent clinics in India and the GCC.</p>
-<div class="actions"><a id="clinic" class="btn primary" target="_blank" rel="noopener noreferrer" href="#map">ClinicalOS v2.0 demo ↗</a><a id="hemo" class="btn" target="_blank" rel="noopener noreferrer" href="#map">HemoScanQuantum v1.2 demo ↗</a></div>
-<p class="fine">Demo links pending verification · Fictional data only<br><a href="https://github.com/skillupdateupdate-ctrl/clinicalos-clinic-kit">Explore v2.5 source ↗</a> &nbsp; <a href="https://github.com/skillupdateupdate-ctrl/hemoscan-quantum-v1">Microscopy source ↗</a></p>
+<div class="actions"><a id="clinic" class="btn primary" target="_blank" rel="noopener noreferrer" href="#map">ClinicalOS demo ↗</a><a id="hemo" class="btn" target="_blank" rel="noopener noreferrer" href="#map">HemoScanQuantum demo ↗</a><a class="btn" id="raksha" href="#map" target="_blank" rel="noopener noreferrer">Raksha</a><a class="btn" id="wound" href="#map" target="_blank" rel="noopener noreferrer">Wound</a><a class="btn" id="quantum" href="#map" target="_blank" rel="noopener noreferrer">Quantum</a></div>
+<p class="fine">Fictional data only · Hosted demos send inputs to the server<br><a href="https://github.com/skillupdateupdate-ctrl/clinicalos-clinic-kit">Explore v3.0 source ↗</a> &nbsp; <a href="https://github.com/skillupdateupdate-ctrl/hemoscan-quantum-v1">Microscopy source ↗</a></p>
 </div>
 <div class="scope">
 <svg viewBox="0 0 460 420" role="img" aria-label="Illustration of a red blood cell under an optical scanner">
@@ -36,8 +36,8 @@
 <circle cx="251" cy="222" r="4" fill="#fff"/><text x="334" y="347" fill="#9effe8" font-family="monospace" font-size="12">RBC / DEMO</text>
 </svg>
 </div></section>
-<div class="strip"><div><b>30 / 30</b>ClinicalOS software cases</div><div><b>15 / 15</b>Synthetic smear fields</div><div><b>FHIR R4</b>File-based handoff</div></div>
-<section id="map"><p class="eyebrow">01 / Architecture</p><h2>Follow a visit</h2><p>Choose a step to see what moves between modules.</p>
+<div class="strip"><div><b>30 / 30</b>ClinicalOS software cases</div><div><b>15 / 15</b>Synthetic smear fields</div><div><b>FHIR R4</b>Visit-linked handoff</div></div>
+<section id="map"><p class="eyebrow">01 / Architecture</p><h2>Four layers, one visit</h2><p>Choose a step to see what moves between modules.</p>
 <div class="nodes" id="nodes"></div><div class="card detail" aria-live="polite"><div><small id="state"></small><h3 id="title"></h3></div><p id="description"></p></div>
 <p class="fine">Design goal · Sovereign, Zero-Cloud-Leakage Clinic Infrastructure — Built for Indian &amp; GCC Healthcare. This goal requires an isolated, audited local installation. Hosted demos, CDN assets and WhatsApp use external services.</p></section>
 <section id="roi"><p class="eyebrow">02 / India · illustrative economics</p><h2>What could your desk recover?</h2>
@@ -50,7 +50,7 @@
 <section id="gcc"><div class="card enterprise"><p class="eyebrow">03 / GCC &amp; international</p><h2>Local deployment, regional review</h2><div class="two"><div><h3>Available for evaluation</h3><p>Self-hosted SQLite, staff roles, encrypted backups and FHIR R4 file exchange. ClinicalOS passed 30/30 synthetic cases. HemoScan passed 15/15 synthetic fields.</p></div><div><h3>Integration roadmap</h3><p>Saudi NPHIES and Dubai NABIDH require separate mapping, onboarding and testing. Neither connection is certified or active. Confirm data residency, language and local emergency workflows before a pilot.</p></div></div></div></section>
 <section id="pilot"><div class="two"><div><p class="eyebrow">04 / Vijayawada &amp; Eluru</p><div class="toggle"><button id="en" aria-pressed="true">English</button><button id="te" aria-pressed="false">తెలుగు</button></div><div id="copy"><h2 id="offer">Three clinics. 14 days free.</h2><p id="pitch">Try QR booking and claim follow-up with sample records. Compare desk time, unanswered requests and overdue claims. Review results together before deciding whether to continue.</p></div><a class="textlink" href="pitch/clinic-pilot-onepager.html">Print the clinic brief ↗</a></div>
 <form id="request" class="card"><h3>Request a walkthrough</h3><label>Clinic name<input name="clinic" required maxlength="80" placeholder="Clinic or practice"></label><label>City<input name="city" required maxlength="60" placeholder="City"></label>
-<fieldset><legend>Modules</legend><label><input type="checkbox" name="module" value="ClinicalOS" checked> ClinicalOS</label><label><input type="checkbox" name="module" value="HemoScanQuantum"> HemoScanQuantum</label><label><input type="checkbox" name="module" value="RAKSHA preview"> RAKSHA preview</label></fieldset>
+<fieldset><legend>Modules</legend><label><input type="checkbox" name="module" value="ClinicalOS" checked> ClinicalOS</label><label><input type="checkbox" name="module" value="HemoScanQuantum"> HemoScanQuantum</label><label><input type="checkbox" name="module" value="RAKSHA preview"> RAKSHA preview</label><label><input type="checkbox" name="module" value="Wound-Scan"> Wound-Scan</label><label><input type="checkbox" name="module" value="Quantum Lab"> Quantum Lab</label></fieldset>
 <button class="btn primary" type="submit">Open WhatsApp draft ↗</button><p class="fine" id="hint" role="status">No patient information. Review the recipient before sending.</p></form></div></section>
 </main><footer class="wrap">Research &amp; Pilot Demonstrator — Not a Certified Medical Device</footer>
 </body></html>

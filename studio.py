@@ -93,7 +93,7 @@ def header(lab=False, status="Demo"):
     </style>""".replace("ART", uri)
     )
     st.html(
-        f'<div class="mast"><div><div class="mode">● &nbsp;{clean(status)} &nbsp; / &nbsp; v2.5</div><b>{title}<span>{suffix}</span></b><br><small>{sub}</small></div></div>'
+        f'<div class="mast"><div><div class="mode">● &nbsp;{clean(status)} &nbsp; / &nbsp; v3.0</div><b>{title}<span>{suffix}</span></b><br><small>{sub}</small></div></div>'
     )
 
 

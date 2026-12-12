@@ -319,6 +319,47 @@ def visit_bundle(db, ident):
                 )
             ]
         add(report)
+    for i, content in db.execute(
+        "SELECT id,content FROM drafts WHERE visit=? AND state='APPROVED'", (ident,)
+    ):
+        label, value = content.split(": ", 1)
+        add(
+            dict(
+                resourceType="Observation",
+                id=f"verified-{i}",
+                status="final",
+                subject=patient,
+                code={"text": "Verified transcription · " + label},
+                valueString=value,
+            )
+        )
+    for i, day, area, colors in db.execute(
+        "SELECT id,day,area,colors FROM wounds WHERE visit=?", (ident,)
+    ):
+
+        def qty(v, u):
+            return dict(value=v, code=u, system="http://unitsofmeasure.org")
+
+        add(
+            dict(
+                resourceType="Observation",
+                id=f"wound-{i}",
+                status="preliminary",
+                subject=patient,
+                code={"text": "Wound area proxy"},
+                effectiveDateTime=day,
+                valueQuantity=qty(area, "mm2"),
+                component=[
+                    dict(code={"text": k}, valueQuantity=qty(v, "%"))
+                    for k, v in zip(
+                        ("Red", "Yellow", "Black", "Other"), json.loads(colors)
+                    )
+                ],
+            )
+        )
+    mode = profile(db)
+    for entry in entries:
+        tag(entry["resource"], mode)
     audit(db, "export", ident)
     return {"resourceType": "Bundle", "type": "collection", "entry": entries}
 
@@ -347,6 +388,11 @@ def ingest(db, visit, raw, reader="", demo=False):
             return "Report", import_report(db, visit, raw, reader, demo)
         row = db.execute(QUEUE + " WHERE a.id=?", (visit,)).fetchone()
         person, appointment = link_code(namespace(db), row).split("/")
+        if (
+            obj["resourceType"] == "Observation"
+            and obj["meta"]["tag"][0]["system"] == WOUND
+        ):
+            return wound(db, visit, obj, person, appointment, demo)
         if obj["resourceType"] == "Bundle":
             if obj["type"] != "collection":
                 raise ValueError
@@ -452,3 +498,137 @@ def acknowledge(db, ticket, ident):
             (ticket["name"], ident),
         ).rowcount:
             audit(db, "alert_acknowledged", ident)
+
+
+PROFILES = ("INDIA_ABDM", "GCC_NPHIES_NABIDH")
+
+
+def profile(db):
+    r = db.execute("SELECT value FROM settings WHERE name='profile'").fetchone()
+    return r[0] if r else PROFILES[0]
+
+
+def tag(resource, mode):
+    meta = resource.setdefault("meta", {})
+    meta.setdefault(
+        "profile",
+        ["http://hl7.org/fhir/StructureDefinition/" + resource["resourceType"]],
+    )
+    meta.setdefault("tag", []).append(
+        {"system": "urn:uuid:16edee82-0c43-4a7e-ad36-1ba67fdc3548", "code": mode}
+    )
+    return resource
+
+
+def checklist(mode, values):
+    if mode not in PROFILES:
+        raise ValueError
+    required = [
+        "practitioner",
+        "facility",
+        "payer",
+        "member",
+        "diagnosis",
+        "service",
+        "service_date",
+        "amount",
+        "authorization_or_exemption",
+    ]
+    required += (
+        ["scheme", "package_code"]
+        if mode == PROFILES[0]
+        else ["jurisdiction", "provider_license", "payer_network"]
+    )
+    return [k for k in required if not str(values.get(k) or "").strip()]
+
+
+def stubs(mode, values):
+    def ref(kind):
+        return {"reference": kind + "/draft"}
+
+    def item(kind, key, **fields):
+        result = dict(resourceType=kind, id="draft", **fields)
+        if values.get(key):
+            result["identifier"] = [{"value": values[key]}]
+        return tag(result, mode)
+
+    return [
+        item("Practitioner", "practitioner"),
+        item("Organization", "facility"),
+        item(
+            "Coverage",
+            "member",
+            status="draft",
+            beneficiary=ref("Patient"),
+            payor=[{"display": values.get("payer") or "Pending verification"}],
+        ),
+        item(
+            "Claim",
+            "reference",
+            status="draft",
+            use="claim",
+            patient=ref("Patient"),
+            provider=ref("Organization"),
+            insurance=[dict(sequence=1, focal=True, coverage=ref("Coverage"))],
+        ),
+    ]
+
+
+def wound(db, visit, obj, person, appointment, demo):
+    from datetime import date
+
+    if (
+        obj["status"] != "preliminary"
+        or obj["subject"]
+        != {
+            "identifier": {"system": "urn:ietf:rfc:3986", "value": "urn:uuid:" + person}
+        }
+        or obj["extension"] != [{"url": VISIT, "valueString": appointment}]
+        or obj["meta"]["tag"]
+        != [{"system": WOUND, "code": "demo" if demo else "field"}]
+        or obj["code"] != {"text": "Wound area proxy"}
+    ):
+        raise ValueError
+
+    def quantity(item, unit):
+        q = item["valueQuantity"]
+        val = q["value"]
+        if (
+            type(val) not in (float, int)
+            or q["code"] != unit
+            or q["system"] != "http://unitsofmeasure.org"
+            or not 0 <= val <= 1000000
+        ):
+            raise ValueError
+        return val
+
+    area = quantity(obj, "mm2")
+    colors = [quantity(c, "%") for c in obj["component"]]
+    if (
+        area <= 0
+        or [c["code"] for c in obj["component"]]
+        != [{"text": k} for k in ("Red", "Yellow", "Black", "Other")]
+        or abs(sum(colors) - 100) > 0.01
+    ):
+        raise ValueError
+    data = (
+        visit,
+        str(UUID(obj["id"])),
+        date.fromisoformat(obj["effectiveDateTime"]).isoformat(),
+        area,
+        json.dumps(colors),
+    )
+    with write(db):
+        old = db.execute("SELECT * FROM wounds WHERE source=?", (data[1],)).fetchone()
+        if old:
+            if tuple(old)[1:] != data:
+                raise ValueError
+            return "Wound", old[0]
+        ident = db.execute(
+            "INSERT INTO wounds(visit,source,day,area,colors) VALUES(?,?,?,?,?)", data
+        ).lastrowid
+        audit(db, "wound_import", ident)
+        return "Wound", ident
+
+
+WOUND = "urn:uuid:e7f1b936-d7ec-41fe-ab18-45bb0553a086"

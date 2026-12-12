@@ -112,7 +112,9 @@ class Remote:
 def migrate(db, clinic):
     from backend.auth import schema
 
-    return schema(_base(db, clinic))
+    from shared.spine import schema as upgrade
+
+    return upgrade(schema(_base(db, clinic)))
 
 
 def _base(db, clinic):
@@ -196,7 +198,13 @@ def configured():
                 "Turso unavailable or clinic mismatch. No local fallback."
             ) from None
     default = "clinic.sqlite3" if clinic == "default" else f"clinic-{clinic}.sqlite3"
-    return connect(os.getenv("CLINIC_DB", default), clinic)
+    return connect(
+        os.getenv(
+            "CLINIC_DB",
+            os.path.join(os.path.dirname(os.path.dirname(__file__)), default),
+        ),
+        clinic,
+    )
 
 
 def set_abha(db, pid, value):
@@ -219,13 +227,20 @@ def set_abha(db, pid, value):
 
 @contextmanager
 def write(db):
+    # Connections are request-scoped. Nested service calls belong to the outer transaction.
+    if getattr(db, "writing", False):
+        yield
+        return
     db.execute("BEGIN IMMEDIATE")
+    db.writing = True
     try:
         yield
         db.commit()
     except Exception:
         db.rollback()
         raise
+    finally:
+        db.writing = False
 
 
 def audit(db, event, ident):
@@ -247,7 +262,9 @@ def now():
     return datetime.now(IST)
 
 
-def book(db, name, mobile, dob, doctor, slot, key):
+def book(db, name, mobile, dob, doctor, slot, key, relation="self"):
+    if relation not in ("self", "parent", "child", "spouse"):
+        raise ValueError("Invalid relationship")
     name = " ".join(name.split()).casefold()
     mobile = phone(mobile)
     if not name or len(name) > 90 or not key.strip() or doctor not in DOCTORS:
@@ -301,6 +318,10 @@ def book(db, name, mobile, dob, doctor, slot, key):
         db.execute(
             "UPDATE inquiries SET done=1 WHERE request_key=? AND kind='booking'", (key,)
         )
+        db.execute("INSERT OR IGNORE INTO family VALUES(?,?)", (pid, relation))
+        from shared.spine import register
+
+        register(db, ident)
         audit(db, "booked", ident)
         return ident
 

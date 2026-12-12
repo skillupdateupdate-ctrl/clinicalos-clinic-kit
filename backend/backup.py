@@ -15,6 +15,15 @@ TABLES = (
     "diagnostic_reports",
     "neuro_events",
     "audit_logs",
+    "family",
+    "reminders",
+    "drafts",
+    "settings",
+    "skills",
+    "wounds",
+    "daily",
+    "receipts",
+    "links",
 )
 
 
@@ -60,6 +69,8 @@ def verify(db, ticket, raw, password):
         tables = json.loads(
             cipher(password, bytes.fromhex(env["salt"])).decrypt(env["token"].encode())
         )
+        if set(tables) == set(TABLES[:10]):
+            tables.update({k: [] for k in TABLES[10:]})
         if (
             set(tables) != set(TABLES)
             or tables["clinic_meta"][0][1]
