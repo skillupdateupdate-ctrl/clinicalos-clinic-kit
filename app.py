@@ -11,6 +11,7 @@ import qrcode
 import requests
 import streamlit as st
 
+from backend import claims as claims_view
 from backend import access, fhir, auth, backup, research_export
 from backend import database as data
 from backend.triage_agent import REPLIES, route
@@ -628,19 +629,35 @@ if "Claims" in panels:
                         st.rerun()
                     except ValueError as exc:
                         st.error(str(exc))
-            l, rcol = st.columns(2)
-            payer = l.selectbox("Payer filter", ["All payers", *data.SCHEMES])
-            age = rcol.selectbox(
-                "Age filter", ["All pending", "Over 45 days", "Up to 45 days"]
-            )
-            shown = [
-                r
-                for r in claims
-                if (payer == "All payers" or r["scheme"] == payer)
-                and (
-                    age == "All pending" or (r["days"] > 45) == (age == "Over 45 days")
-                )
-            ]
+            if "claim_result" in s:
+                changed, reference = s.pop("claim_result")
+                if changed:
+                    st.success(f"Settlement recorded for {reference}.")
+                else:
+                    st.warning("Claim changed or already settled. Check the latest list.")
+            if claims:
+                with st.expander("Shift handover · all pending claims"):
+                    st.caption("All payers before filters. No individual references. Keep totals private.")
+                    summary = claims_view.payer_summary(claims)
+                    st.dataframe(summary, hide_index=True, width="stretch")
+                    today = data.now().date()
+                    st.download_button(
+                        "Download payer totals · CSV",
+                        claims_view.handover_csv(summary, today),
+                        f"claims-summary-{today}.csv",
+                        "text/csv",
+                    )
+            st.markdown("#### Follow-up list")
+            left, right = st.columns(2)
+            payer = left.selectbox("Payer filter", ["All payers", *data.SCHEMES])
+            age = right.selectbox("Age filter", claims_view.AGES)
+            term = left.text_input("Find claim reference", max_chars=40)
+            order = right.selectbox("Sort claims", claims_view.ORDERS)
+            shown = claims_view.worklist(claims, payer, age, term, order)
+            if shown:
+                total = sum(r["rupees"] for r in shown)
+                st.write(f"Showing {len(shown)} of {len(claims)} pending · ₹{total:,}")
+                st.caption("Day 45 is the last day before the clinic flags a claim overdue.")
             if not shown:
                 notice("No pending claims match these filters.")
             for r in shown:
@@ -651,9 +668,13 @@ if "Claims" in panels:
                         + (" · Follow up" if r["days"] > 45 else ""),
                         r["days"] > 45,
                     )
-                    if st.button("Mark settled", key="pay" + r["ref"]):
-                        data.close_item(db, "claim", r["ref"])
-                        st.rerun()
+                    with st.popover("Review settlement"):
+                        st.text(f"{r['ref']} · {r['scheme']} · ₹{r['rupees']:,}")
+                        st.caption("Confirm only after verifying full payment. This removes the claim from pending.")
+                        if st.button("Mark settled", key="pay" + r["ref"]):
+                            changed = data.settle_claim(db, s.ticket, r["ref"], r["rupees"])
+                            s.claim_result = (changed, r["ref"])
+                            st.rerun()
         else:
             st.info("Unlock staff access to view claims.")
 if "Lab Reports" in panels:

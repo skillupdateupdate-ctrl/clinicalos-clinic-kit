@@ -88,6 +88,17 @@ In persistent mode CLINICALOS_ADMIN_PASSWORD creates admin only in an empty acco
 
 Public intake is available at the root. The explicit intake URL hides staff navigation. The QR contains only the intake address. Service names represent one bookable resource each. Configure actual hours, holidays and providers before operational use. Slots are 30 minutes, 09:00 through 17:30 IST. Staff can filter by date, provider or name and see overdue callback targets. Use English or Telugu WhatsApp drafts only with permission after verifying the number. A draft opens WhatsApp and staff must send it. Demo drafts omit the recipient. The link discloses destination and time to WhatsApp, and may remain in browser history. No delivery tracking.
 
+### Claims shift handover
+
+Sign in as **doctor** or **admin** and open **Claims**. In the fictional demo, try the following.
+
+1. Select **Over 45 days**. The list shows DEMO-100 for ₹18,500. Select **Day 45 only** to find DEMO-101 before it becomes overdue.
+2. Return to **All pending**. Filter by payer, type part of a reference or sort by largest amount. The amount above the list follows your filters.
+3. Open **Shift handover** to download the all-payer CSV. It includes all pending claims regardless of filters. The day-45 and overdue counts are subsets of open claims. Keep the file internal.
+4. After verifying full payment, open **Review settlement**, check the reference, payer and amount, then select **Mark settled**. The claim leaves the pending list and an audit event records the staff account. Close the review without pressing the button to cancel.
+
+The ClinicalOS pilot checks workflow runs Python 3.12 compilation, the root tests and 30 synthetic routing cases on pull requests and pushes to main. It can also run manually from Actions. Sibling apps have their own test suites.
+
 Claims are manual. A claim becomes overdue on calendar day 46. No insurer portal is queried. ABHA can be attached in Desk after identity and consent checks. A unique 14-digit string is checked for format only. No national identity verification or automatic correction. Shared phones and identical names and dates of birth need manual reconciliation.
 
 ## HemoScan lab exchange

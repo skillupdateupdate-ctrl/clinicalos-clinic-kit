@@ -384,3 +384,20 @@ def bundle(db, ident):
     from backend.fhir import visit_bundle
 
     return visit_bundle(db, ident)
+
+
+def settle_claim(db, ticket: dict, ref: str, amount: int) -> bool:
+    """Recheck access and the reviewed balance inside the settlement transaction."""
+    from backend import auth
+
+    with write(db):
+        auth.authorize(db, ticket, "Claims")
+        changed = db.execute(
+            "UPDATE claims_tracker SET state='Settled' "
+            "WHERE ref=? AND rupees=? AND state='Pending'",
+            (ref, amount),
+        )
+        if changed.rowcount != 1:
+            return False
+        audit(db, "closed_claim", ref)
+        return True
