@@ -1,0 +1,77 @@
+Tool directory|సాధనాల జాబితా|टूल सूची|Daftar alat|Directorio de herramientas
+Run|లెక్కించు|चलाएँ|Jalankan|Ejecutar
+Reset|మళ్లీ ప్రారంభించు|रीसेट|Atur ulang|Restablecer
+Result|ఫలితం|परिणाम|Hasil|Resultado
+Check the inputs|విలువలు తనిఖీ చేయండి|मान जाँचें|Periksa masukan|Revisa los datos
+What does this tool do?|ఈ సాధనం ఏం చేస్తుంది?|यह टूल क्या करता है?|Apa fungsi alat ini?|¿Qué hace esta herramienta?
+Where is my data processed?|నా సమాచారం ఎక్కడ ప్రాసెస్ అవుతుంది?|डेटा कहाँ संसाधित होता है?|Di mana data diproses?|¿Dónde se procesan mis datos?
+Only in this browser. No uploads.|ఈ బ్రౌజర్‌లో మాత్రమే. అప్‌లోడ్ కాదు.|केवल इस ब्राउज़र में। कोई अपलोड नहीं।|Hanya di peramban ini. Tanpa unggahan.|Solo en este navegador. Sin subir datos.
+Adult education only. No diagnosis, dosing or diet advice. Consult a clinician.|పెద్దలపై విద్యా ఉదాహరణలు మాత్రమే. నిర్ధారణ, మోతాదు లేదా ఆహార సలహా కాదు. వైద్యుడిని సంప్రదించండి.|वयस्कों के लिए केवल शैक्षिक अनुमान। निदान, खुराक या आहार की सलाह नहीं। डॉक्टर से पूछें।|Edukasi dewasa saja. Bukan diagnosis, dosis atau saran diet. Konsultasikan ke dokter.|Uso educativo en adultos. Sin diagnóstico ni consejos de dosis o dieta. Consulta a un profesional.
+Clinical|వైద్యం|चिकित्सा|Klinis|Salud
+Finance|ఆర్థికం|वित्त|Keuangan|Finanzas
+Developer|డెవలపర్|डेवलपर|Pengembang|Desarrollo
+ABG in 3 steps|3 దశల్లో ABG|3 चरणों में ABG|ABG 3 langkah|Gasometría en 3 pasos
+Compare pH, acid-base patterns and Winter’s expected CO₂ in metabolic acidosis.|pH, ఆమ్ల క్షార మార్పులు, మెటబాలిక్ అసిడోసిస్‌లో Winter CO₂ అంచనా చూడండి.|pH, अम्ल-क्षार पैटर्न और मेटाबोलिक एसिडोसिस में अपेक्षित CO₂ देखें।|Bandingkan pH, pola asam basa dan CO₂ Winter pada asidosis metabolik.|Compara pH, patrones ácido-base y CO₂ de Winter en acidosis metabólica.
+Acidemia|ఆమ్లత్వం ఎక్కువ|अम्लता अधिक|Asidemia|Acidemia
+Alkalemia|క్షారత్వం ఎక్కువ|क्षारता अधिक|Alkalemia|Alcalemia
+Within range|పరిధిలో|सीमा में|Dalam rentang|En rango
+Metabolic acidosis|జీవక్రియ ఆమ్లత్వం|चयापचयी अम्लता|Asidosis metabolik|Acidosis metabólica
+Metabolic alkalosis|జీవక్రియ క్షారత్వం|चयापचयी क्षारता|Alkalosis metabolik|Alcalosis metabólica
+Respiratory acidosis|శ్వాస సంబంధిత ఆమ్లత్వం|श्वसन अम्लता|Asidosis respiratorik|Acidosis respiratoria
+Respiratory alkalosis|శ్వాస సంబంధిత క్షారత్వం|श्वसन क्षारता|Alkalosis respiratorik|Alcalosis respiratoria
+Review for mixed disorders|మిశ్రమ సమస్యలను పరిశీలించండి|मिश्रित विकार जाँचें|Periksa gangguan campuran|Revisar trastornos mixtos
+Above|ఎక్కువ|ऊपर|Di atas|Por encima
+Below|తక్కువ|नीचे|Di bawah|Por debajo
+Kidney filtration & clearance|మూత్రపిండాల వడపోత|गुर्दे की निस्यंदन दर|Filtrasi dan klirens ginjal|Filtración y aclaramiento renal
+Estimate CKD-EPI 2021 and Cockcroft–Gault using entered weight and stable creatinine.|ఇచ్చిన బరువు, స్థిరమైన క్రియాటినిన్‌తో CKD-EPI 2021, Cockcroft–Gault అంచనా.|दिए वजन और स्थिर क्रिएटिनिन से CKD-EPI 2021 और Cockcroft–Gault अनुमान।|Estimasi CKD-EPI 2021 dan Cockcroft–Gault dengan berat masukan dan kreatinin stabil.|Estima CKD-EPI 2021 y Cockcroft–Gault con el peso indicado y creatinina estable.
+Age (years)|వయసు (ఏళ్లు)|आयु (वर्ष)|Usia (tahun)|Edad (años)
+Weight (kg)|బరువు (kg)|वजन (kg)|Berat (kg)|Peso (kg)
+Sex|లింగం|लिंग|Jenis kelamin|Sexo
+Female|స్త్రీ|महिला|Perempuan|Mujer
+Male|పురుషుడు|पुरुष|Laki-laki|Hombre
+Creatinine (mg/dL)|క్రియాటినిన్ (mg/dL)|क्रिएटिनिन (mg/dL)|Kreatinin (mg/dL)|Creatinina (mg/dL)
+BMI & daily energy|BMI మరియు రోజువారీ శక్తి|BMI और दैनिक ऊर्जा|BMI dan energi harian|IMC y energía diaria
+Estimate resting energy with Mifflin–St Jeor and multiply by activity factor.|Mifflin–St Jeor విశ్రాంతి శక్తిని శ్రమ గుణకంతో గుణించండి.|Mifflin–St Jeor विश्राम ऊर्जा को गतिविधि कारक से गुणा करें।|Kalikan energi istirahat Mifflin–St Jeor dengan faktor aktivitas.|Multiplica el gasto en reposo de Mifflin–St Jeor por el factor de actividad.
+Height (cm)|ఎత్తు (cm)|ऊँचाई (cm)|Tinggi (cm)|Altura (cm)
+Activity factor|శ్రమ గుణకం|गतिविधि कारक|Faktor aktivitas|Factor de actividad
+Daily energy|రోజువారీ శక్తి|दैनिक ऊर्जा|Energi harian|Energía diaria
+USD to INR payout|USD నుంచి INR ఆదాయం|USD से INR भुगतान|Pembayaran USD ke INR|Cobro de USD a INR
+Subtract platform fees, FX spread and fixed rupee charges at your rate.|మీ మారకం రేటుతో ఫీజులు, మారకం వ్యయం, స్థిర రుసుము తీసివేయండి.|अपनी दर से प्लेटफ़ॉर्म शुल्क, विनिमय अंतर और निश्चित खर्च घटाएँ।|Kurangi biaya platform, selisih kurs dan biaya tetap sesuai kurs Anda.|Resta comisiones, margen de cambio y gastos fijos con tu tipo de cambio.
+Gross USD|మొత్తం USD|कुल USD|Bruto USD|Bruto USD
+Exchange rate ₹/USD|మారకం ₹/USD|विनिमय दर ₹/USD|Kurs ₹/USD|Cambio ₹/USD
+Platform fee %|వేదిక రుసుము %|प्लेटफ़ॉर्म शुल्क %|Biaya platform %|Comisión %
+FX spread %|మారకం ఖర్చు %|विनिमय अंतर %|Selisih kurs %|Margen de cambio %
+Fixed fee ₹|స్థిర రుసుము ₹|निश्चित शुल्क ₹|Biaya tetap ₹|Cargo fijo ₹
+Net|నికర|शुद्ध|Bersih|Neto
+EMI & SIP growth|EMI మరియు SIP వృద్ధి|EMI और SIP वृद्धि|EMI dan pertumbuhan SIP|Cuota y crecimiento SIP
+Compare a fixed loan and month-end deposits with monthly compounding. Returns vary.|స్థిర రుణం, నెలాఖరు పెట్టుబడులపై నెలవారీ చక్రవడ్డీ అంచనా. రాబడి మారవచ్చు.|स्थिर ऋण और माह के अंत की जमा पर मासिक चक्रवृद्धि। प्रतिफल बदलता है।|Bandingkan pinjaman tetap dan setoran akhir bulan dengan bunga bulanan. Hasil bervariasi.|Compara un préstamo fijo y aportes a fin de mes con interés compuesto mensual. El rendimiento varía.
+Loan ₹|రుణం ₹|ऋण ₹|Pinjaman ₹|Préstamo ₹
+Annual interest %|వార్షిక వడ్డీ %|वार्षिक ब्याज %|Bunga tahunan %|Interés anual %
+Months|నెలలు|महीने|Bulan|Meses
+Monthly SIP ₹|నెలవారీ SIP ₹|मासिक SIP ₹|SIP bulanan ₹|SIP mensual ₹
+Annual return %|వార్షిక రాబడి %|वार्षिक लाभ %|Imbal hasil tahunan %|Rentabilidad anual %
+Total interest|మొత్తం వడ్డీ|कुल ब्याज|Total bunga|Interés total
+GST & profit margin|GST మరియు లాభం|GST और लाभ मार्जिन|GST dan margin laba|GST y margen
+Add GST to the sale and calculate margin on pre-tax revenue.|అమ్మకంపై GST కలిపి, పన్ను ముందు ఆదాయంపై లాభ శాతం చూడండి.|बिक्री में GST जोड़ें और कर पूर्व आय पर मार्जिन निकालें।|Tambahkan GST dan hitung margin sebelum pajak.|Suma GST y calcula el margen antes de impuestos.
+Cost ₹|ఖర్చు ₹|लागत ₹|Biaya ₹|Coste ₹
+Pre-tax sale ₹|పన్ను ముందు ధర ₹|कर पूर्व बिक्री ₹|Penjualan sebelum pajak ₹|Venta sin impuestos ₹
+Invoice|బిల్లు|बिल|Faktur|Factura
+Profit|లాభం|लाभ|Laba|Beneficio
+Margin|లాభ శాతం|मार्जिन|Margin|Margen
+JSON formatter|JSON అమరిక|JSON स्वरूपण|Pemformat JSON|Formateador JSON
+Validate JSON syntax and indent nested objects. Large integers may round.|JSON తనిఖీ చేసి అమర్చండి. పెద్ద సంఖ్యలు మారవచ్చు.|JSON जाँचें और व्यवस्थित करें। बड़ी संख्याएँ बदल सकती हैं।|Validasi dan rapikan JSON. Bilangan besar dapat dibulatkan.|Valida y ordena JSON. Los enteros grandes pueden redondearse.
+Text counter|పాఠ్య గణన|पाठ गणना|Penghitung teks|Contador de texto
+Count Unicode characters and words. Estimate tokens and minutes at 200 words/min.|అక్షరాలు, పదాలు లెక్కించి టోకెన్లు, నిమిషానికి 200 పదాలతో సమయం అంచనా.|अक्षर और शब्द गिनें। टोकन और 200 शब्द प्रति मिनट से समय का अनुमान।|Hitung karakter dan kata. Perkirakan token dan waktu pada 200 kata/menit.|Cuenta caracteres y palabras. Estima tokens y tiempo a 200 palabras por minuto.
+Text|పాఠ్యం|पाठ|Teks|Texto
+Words|పదాలు|शब्द|Kata|Palabras
+Characters|అక్షరాలు|अक्षर|Karakter|Caracteres
+Minutes|నిమిషాలు|मिनट|Menit|Minutos
+SEO tags & schema|SEO ట్యాగులు మరియు స్కీమా|SEO टैग और स्कीमा|Tag dan skema SEO|Etiquetas SEO y esquema
+Create a title, description, canonical link and WebPage JSON-LD.|శీర్షిక, వివరణ, ప్రధాన లింకు, WebPage JSON-LD రూపొందించండి.|शीर्षक, विवरण, मुख्य लिंक और WebPage JSON-LD बनाएँ।|Buat judul, deskripsi, tautan kanonis dan JSON-LD WebPage.|Crea título, descripción, enlace canónico y JSON-LD WebPage.
+Title|శీర్షిక|शीर्षक|Judul|Título
+Description|వివరణ|विवरण|Deskripsi|Descripción
+Entropy & secure key|ఎంట్రోపీ మరియు భద్రతా కీ|एंट्रॉपी और सुरक्षित कुंजी|Entropi dan kunci aman|Entropía y clave segura
+Check a sample’s Shannon entropy and generate an independent random key. Never enter real passwords. Entropy does not measure guessability.|నమూనా ఎంట్రోపీ చూసి కొత్త కీ సృష్టించండి. అసలు పాస్‌వర్డ్ ఇవ్వవద్దు. ఇది భద్రత కొలమానం కాదు.|नमूने की एंट्रॉपी जाँचें और नई कुंजी बनाएँ। असली पासवर्ड न दें। यह सुरक्षा का माप नहीं है।|Periksa entropi sampel dan buat kunci acak. Jangan masukkan sandi asli. Ini bukan ukuran keamanan.|Calcula la entropía de una muestra y genera una clave aleatoria. No uses contraseñas reales. No mide la seguridad.
+Sample|నమూనా|नमूना|Sampel|Muestra
+Key length|కీ పొడవు|कुंजी लंबाई|Panjang kunci|Longitud de clave
+Copy|కాపీ|कॉपी|Salin|Copiar
