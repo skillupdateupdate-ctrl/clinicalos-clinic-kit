@@ -155,3 +155,9 @@ Before using real records obtain clinical and privacy review, implement MFA, str
 Only fictional records. Do not upload personal images or medical information. The shared pilot uses ALLOW_SYNTHETIC=true. It accepts demo-coded cross-module entries only. Public intake persists. Never post a visit code. The hosted apps are demonstrators. There is no staffed clinical service.
 
 [Download the combined source ZIP](https://github.com/skillupdateupdate-ctrl/clinicalos-clinic-kit/archive/refs/heads/main.zip). On Android choose Download, then Files → Downloads → Extract. Preserve the shared directory. For local end-to-end tests also install python -m pip install -r wound-scan/requirements.txt before running pytest from the root.
+
+## Keep access from your phone
+
+[Open Pocket Desk](https://skillupdateupdate-ctrl.github.io/clinicalos-clinic-kit/ClinicalOS-Offline.html) or tap Save offline in the hub. In Android Files → Downloads, open ClinicalOS-Offline.html using a browser with JavaScript enabled. Try it in airplane mode. Only the fictional schedule, calculator and recovery notes operate offline. Online apps require their hosts. No ChatGPT login is required to launch them.
+
+Code and data have separate backups. Save a source ZIP from GitHub and create an encrypted database snapshot from the staff Backups tab. Keep the recovery passphrase in a private password manager. Rehearse verification in Admin and keep credentials out of the source archive.

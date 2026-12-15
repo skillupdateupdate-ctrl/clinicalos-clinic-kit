@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>ClinicalOS · Pocket desk</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:900px;padding:22px 16px 48px;font:16px/1.55 system-ui,sans-serif;color:#eaf4fa;background:radial-gradient(ellipse at top right,#103947,transparent 48%),#07131f;color-scheme:dark}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #34505d;padding-bottom:17px;font-size:21px;letter-spacing:-.6px}
+strong,em,a,output{color:#75ecd4;font-style:normal}h1{font-size:clamp(31px,6vw,48px);line-height:1.12;letter-spacing:-1.1px;margin:28px 0 12px}h2{font-size:21px;margin:0 0 10px}p,small,li{color:#b5ccdc}p{margin:8px 0 16px}small{display:block;font-size:14px}
+button,a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;border:1px solid #345568;padding:9px 14px;border-radius:12px;color:#e9f6ff;background:#142c40}
+button:hover,a:hover{border-color:#76ded0}nav button{flex:1}button[aria-pressed=true],.primary{background:#78efd4;color:#062b31;border-color:transparent}
+article,section{margin:16px 0;padding:clamp(14px,3vw,24px);background:#0e2334;border:1px solid #2b455a;border-radius:21px}
+label{display:block;margin:14px 0}input,select{width:100%;min-height:44px;accent-color:#65e5cc;font:inherit}select{background:#091825;color:white;border:1px solid #456072;border-radius:9px;padding:9px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.grid>*{min-width:0}
+output{font-size:21px;font-weight:700}.result{border-left:3px solid #6ee3cc;padding:10px 14px;background:#08202a;min-height:48px}
+li{margin-bottom:9px}ul,ol{padding-left:22px}a{overflow-wrap:anywhere}summary{cursor:pointer;padding:10px 0;font-weight:bold}
+@media print{body,body *{color:#111!important;background:white!important}button,nav,select{display:none}article,section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><b>✚ Clinical<em>OS</em></b><small>POCKET DESK &nbsp; / &nbsp; V3.1</small></header>
+<h1>Clinic demo, anywhere.</h1>
+<p>Save this file once. The demo and calculator work in your browser without a connection. Use fictional examples only.</p>
+<nav aria-label="Language"><button id="en" aria-pressed="true">English</button><button id="te" aria-pressed="false">తెలుగు</button></nav>
+<p id="pitch">Try a duplicate booking, estimate reception time and find your backup links. This file cannot book a real visit or access your database.</p>
+<section>
+<h2>01 &nbsp; Practice booking</h2>
+<small>Sample day · 30-minute visits · IST</small>
+<div class="grid">
+<label>Service · విభాగం<select id="service"><option>General medicine</option><option>Dental</option><option>Diagnostics</option></select></label>
+<label>Time · సమయం<select id="slot"><option>09:00</option><option>09:30</option><option>10:00</option><option>10:30</option></select></label>
+</div>
+<div class="row"><button id="add" class="primary">Book demo slot</button><button id="clear">Reset</button></div>
+<p id="status" class="result" role="status">Tap the same slot twice to test duplicate prevention.</p>
+<ul id="visits"></ul>
+<small>Demo entries disappear when you reload. Nothing syncs to the live desk.</small>
+</section>
+<article>
+<h2>02 &nbsp; Estimate monthly value</h2>
+<small>26 working days · 1.5 minutes saved per visit · ₹999 monthly fee. Change the assumptions below.</small>
+<label>Patients per day <strong id="n1"></strong><input id="patients" type="range" min="0" max="200" value="40"></label>
+<label>Missed calls per day <strong id="n2"></strong><input id="calls" type="range" min="0" max="40" value="5"></label>
+<label>Calls becoming additional visits <strong id="n3"></strong><input id="conversion" type="range" min="0" max="100" value="20"></label>
+<label>Contribution per extra visit <strong id="n4"></strong><input id="fee" type="range" min="0" max="1500" step="25" value="250"></label>
+<div class="grid result"><div>Time saved<br><output id="hours"></output></div><div>After subscription<br><output id="net"></output></div></div>
+<p id="assumptions"></p>
+<button id="print">Print / Save PDF</button>
+</article>
+<section>
+<h2>03 &nbsp; Open online</h2>
+<p>These links require internet. If an app is asleep, use its wake button and wait for startup.</p>
+<div class="grid">
+<a href="https://clinicalos-clinic-kit-egylzzhvyaq6np7fee4jau.streamlit.app/">ClinicalOS ↗</a>
+<a href="https://clinicalos-clinic-kit-egylzzhvyaq6np7fee4jau.streamlit.app/?view=staff">Staff login ↗</a>
+<a href="https://clinicalos-vision-pilot.streamlit.app/">HemoScan ↗</a>
+<a href="https://clinicalos-raksha-pilot.streamlit.app/">RAKSHA ↗</a>
+<a href="https://clinicalos-wound-pilot.streamlit.app/">Wound-Scan ↗</a>
+<a href="https://clinicalos-quantum-pilot.streamlit.app/">Quantum Lab ↗</a>
+<a href="https://skillupdateupdate-ctrl.github.io/clinicalos-clinic-kit/creator-studio/">Creator Studio ↗</a>
+<a href="https://skillupdateupdate-ctrl.github.io/clinicalos-clinic-kit/micro-tool-empire/">Micro-Tool Empire ↗</a>
+</div>
+</section>
+<section>
+<h2>04 &nbsp; Recovery · బ్యాకప్</h2>
+<ol>
+<li>Download the source ZIP after changes. It contains code only. Keep the folders intact.</li>
+<li>For stored records, sign in to Staff → Backups. Create an encrypted backup and keep its passphrase separately. Check it using Admin restore verification.</li>
+<li>If hosting fails, check the Streamlit logs and Turso dashboard. Keep the existing database and clinic ID. Never share a token or put secrets into GitHub.</li>
+</ol>
+<div class="grid"><a class="primary" href="https://github.com/skillupdateupdate-ctrl/clinicalos-clinic-kit/archive/refs/heads/main.zip">Source ZIP ↓</a>
+<a href="https://github.com/skillupdateupdate-ctrl/clinicalos-clinic-kit/blob/main/EMPIRE_BRAIN.md">Recovery guide ↗</a>
+<a href="https://share.streamlit.io/">Streamlit ↗</a><a href="https://app.turso.tech/">Turso ↗</a></div>
+</section>
+<small>Research and pilot demonstrator only. No clinical advice, monitoring or emergency service.</small>
+<script>
+const by=id=>document.getElementById(id);
+const visits=new Set();
+let telugu=false;
+function language(te){
+ telugu=te;
+ by('en').setAttribute('aria-pressed',String(!te));
+ by('te').setAttribute('aria-pressed',String(te));
+ by('pitch').lang=te?'te':'en';
+ by('pitch').textContent=te?'నమూనా బుకింగ్ మాత్రమే. ఒకే సమయాన్ని రెండుసార్లు ఎంచుకొని చూడండి. ఈ ఫైల్‌లో నిజమైన అపాయింట్మెంట్ నమోదు కాదు. ఆన్‌లైన్ యాప్‌లకు ఇంటర్నెట్ అవసరం.':'Try a duplicate booking, estimate reception time and find your backup links. This file cannot book a real visit or access your database.';
+ by('add').textContent=te?'నమూనా బుకింగ్':'Book demo slot';
+ by('clear').textContent=te?'మళ్లీ మొదలు':'Reset';
+ by('status').textContent=te?'ఒకే సమయాన్ని రెండుసార్లు ఎంచుకోండి.':'Tap the same slot twice to test duplicate prevention.';
+ calculate();
+}
+by('en').onclick=()=>language(false);
+by('te').onclick=()=>language(true);
+by('add').onclick=()=>{
+ const k=by('slot').value+' · '+by('service').value;
+ if(visits.has(k)){by('status').textContent=telugu?'ఈ సమయం ఇప్పటికే బుక్ అయింది.':'Already booked. Choose another time.';return}
+ visits.add(k);
+ by('status').textContent=telugu?'నమూనా బుకింగ్ పూర్తయింది.':'Demo booking added.';
+ const li=document.createElement('li');li.textContent=k;by('visits').append(li);
+};
+by('clear').onclick=()=>{visits.clear();by('visits').replaceChildren();language(telugu)};
+by('print').onclick=()=>window.print();
+function calculate(){
+ const [p,c,r,f]=['patients','calls','conversion','fee'].map(id=>Number(by(id).value));
+ [p,c,r+'%','₹'+f].forEach((v,i)=>by('n'+(i+1)).textContent=v);
+ const count=c*26*r/100;
+ by('hours').textContent=(p*26*1.5/60).toFixed(1)+(telugu?' గంటలు':' h');
+ by('net').textContent=(count*f-999).toLocaleString('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0});
+ by('assumptions').textContent=telugu?'ఇది ఒక అంచనా మాత్రమే. ఆదాయానికి హామీ లేదు.':count.toFixed(1)+' extra visits estimated. Excludes other costs. Revenue is uncertain.';
+}
+document.querySelectorAll('input').forEach(i=>i.oninput=calculate);calculate();
+</script>
+</body></html>
